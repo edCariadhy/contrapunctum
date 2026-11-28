@@ -1,0 +1,26 @@
+name: "Stage 2 RFC / Architecture Debate (track:epic)"
+description: "Propose PRD / C4 boundaries and tradeoffs for an approved Stage 1 Intake"
+title: "[rfc]: "
+labels: ["track:epic", "gate:human-required"]
+body:
+  - type: input
+    id: intake_ref
+    attributes:
+      label: Approved Stage 1 Issue / PR
+      placeholder: "#123"
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options Considered & Recommendation
+      description: Compare alternatives, Essential vs Accidental Complexity boundaries, and security/ops impact.
+    validations:
+      required: true
+  - type: textarea
+    id: test_plan
+    attributes:
+      label: Independent Test & Verification Plan
+      description: List deterministic tests and CI oracles required before merge.
+    validations:
+      required: true

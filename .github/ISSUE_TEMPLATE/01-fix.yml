@@ -1,0 +1,32 @@
+name: "Fast Fix (track:fix)"
+description: "Small bugfix, docs, or single-domain patch (<=3 files, <150 LOC, 0 domain/port edits)"
+title: "[fix]: "
+labels: ["track:fix"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use `track:fix` ONLY for bounded fixes (`<= 3` files, `< 150` changed LOC, `<= 1` domain, and `0` changes to `internal/domain/`, `internal/workflow/`, `internal/oss/`, or `ports.go`). Larger changes must use `01-intake.yml` (`track:epic`).
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem & Reproduction Oracle
+      description: Describe the failing behavior and the deterministic test/command that reproduces it.
+    validations:
+      required: true
+  - type: textarea
+    id: fix_plan
+    attributes:
+      label: Proposed Fix & Blast Radius
+      description: List the <= 3 files affected and confirm 0 core domain/port changes.
+    validations:
+      required: true
+  - type: checkboxes
+    id: blast_guard
+    attributes:
+      label: Blast-Radius Attestation
+      options:
+        - label: "<= 3 files changed and < 150 total changed LOC"
+          required: true
+        - label: "0 changes to core domain invariants or ports.go"
+          required: true

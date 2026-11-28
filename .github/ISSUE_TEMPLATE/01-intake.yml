@@ -1,0 +1,30 @@
+name: "Feature / Architecture Intake (track:epic)"
+description: "Stage 1 Intake for new features, cross-domain changes, or core domain/port updates"
+title: "[epic]: "
+labels: ["track:epic", "gate:human-required"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Stage 1 Intake (`docs/epics/<slug>/01-destination-document.md`). Requires maintainer approval before Stage 2 RFC.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Why & Problem Statement
+      description: What problem does this solve, and why now?
+    validations:
+      required: true
+  - type: textarea
+    id: non_goals
+    attributes:
+      label: Explicit Non-Goals
+      description: What is out of scope for this epic?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Falsifiable Acceptance Criteria
+      description: Measurable, black-box criteria that define "done".
+    validations:
+      required: true

@@ -1,0 +1,50 @@
+name: PR Track Blast-Radius Guard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  track-guard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Enforce track:fix blast-radius ceiling
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          IS_EPIC_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'track:epic') }}
+        run: |
+          set -euo pipefail
+          if [ "$IS_EPIC_LABEL" = "true" ]; then
+            echo "track:epic label present; skipping track:fix blast-radius ceiling"
+            exit 0
+          fi
+          changed_files=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          file_count=$(printf '%s\n' "$changed_files" | sed '/^$/d' | wc -l)
+          if printf '%s\n' "$changed_files" | grep -q '^docs/epics/'; then
+            echo "Epic docs present under docs/epics/; skipping track:fix ceiling"
+            exit 0
+          fi
+          if [ "$file_count" -gt 3 ]; then
+            echo "::error::track:fix allows at most 3 changed files (got $file_count). Add track:epic label and link docs/epics/<slug>/."
+            exit 1
+          fi
+          if printf '%s\n' "$changed_files" | grep -Eq '(^|/)internal/domain/|(^|/)ports\.go$'; then
+            echo "::error::track:fix forbids core domain or ports.go edits. Escalate to track:epic."
+            exit 1
+          fi
+          changed_loc=$(git diff --numstat "$BASE_SHA" "$HEAD_SHA" | awk '{ins+=$1; del+=$2} END {print ins+del+0}')
+          if [ "$changed_loc" -ge 150 ]; then
+            echo "::error::track:fix requires < 150 changed LOC (got $changed_loc). Escalate to track:epic."
+            exit 1
+          fi
+          echo "track:fix blast-radius check passed ($file_count files, $changed_loc LOC)"
