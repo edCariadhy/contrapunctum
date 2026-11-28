@@ -69,4 +69,32 @@ describe('AC-6 Guided Tour HUD & Accessibility (T8 / FIX-AC6-TOUR)', () => {
     expect(screen.getByTestId('tour-speaker-notes').textContent).toBe('Auth component');
     expect(screen.getByTestId('tour-aria-live').textContent).toBe('Step 2 of 3: Auth component');
   });
+
+  it('renders plain ampersands without &amp; entity corruption while stripping XSS payloads', () => {
+    const sanitizer = new DomPurifySanitizerAdapter();
+    const ctrl = TourController.fromConfig([
+      {
+        id: 'xss-tour',
+        title: 'XSS Tour',
+        steps: [{ view: 'c1_context', notes: 'Auth & Billing <script>alert(1)</script><img src=x OnErRoR=alert(1)>' }],
+      },
+    ]);
+
+    render(
+      createElement(TourHUD, {
+        tour: ctrl,
+        sanitizer,
+        onPrev: vi.fn(),
+        onNext: vi.fn(),
+        onTogglePlay: vi.fn(),
+        onExit: vi.fn(),
+      }),
+    );
+
+    const notesEl = screen.getByTestId('tour-speaker-notes');
+    expect(notesEl.textContent?.trim()).toBe('Auth & Billing');
+    expect(notesEl.textContent).not.toContain('&amp;');
+    expect(notesEl.innerHTML.toLowerCase()).not.toContain('<script');
+    expect(notesEl.innerHTML.toLowerCase()).not.toContain('onerror');
+  });
 });

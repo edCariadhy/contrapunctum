@@ -156,9 +156,9 @@ export function StudioCanvas(props: StudioCanvasProps) {
                       fontWeight: 600,
                       textDecoration: node.status === 'removed' ? 'line-through' : undefined,
                     }}
-                  >
-                    {node.badge ? `[${node.badge}] ${safeTitle}` : safeTitle}
-                  </div>
+                    // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized via ContentSanitizerPort
+                    dangerouslySetInnerHTML={{ __html: node.badge ? `[${node.badge}] ${safeTitle}` : safeTitle }}
+                  />
                   <div className="cp-mono" style={{ fontSize: '11px', color: 'var(--cp-text-muted)' }}>
                     {node.previousFqn ? `${node.previousFqn} → ${node.fqn}` : node.fqn}
                   </div>

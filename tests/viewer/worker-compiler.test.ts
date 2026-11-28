@@ -226,4 +226,62 @@ describe('AC-4 Web Worker Dual-Ref Compilation, Warm Cache & Bundle Hydration (T
       expect(last.error.diagnostics?.[0]?.line).toBe(2);
     }
   });
+
+  it('delegates Pass-2 metadata.source rename matching to @contrapunctum/core and escapes/sanitizes deltaSvg via @contrapunctum/svg', async () => {
+    const baseC4 = [
+      'model {',
+      '  sys = system "Sys" {',
+      '    billing = component "Billing" {',
+      '      source "src/billing/index.ts"',
+      '    }',
+      '  }',
+      '}',
+    ].join('\n');
+    const headC4 = [
+      'model {',
+      '  sys = system "Sys" {',
+      '    payments = component "Auth & Billing <script>alert(1)</script>" {',
+      '      source "src/billing/index.ts"',
+      '    }',
+      '  }',
+      '}',
+    ].join('\n');
+
+    const mockFetch = async (input: string | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith('/pulls/7')) return jsonResponse({ base: { sha: 'b7' }, head: { sha: 'h7' } });
+      if (url.includes('/pulls/7/files')) return jsonResponse([]);
+      if (url.includes('/git/trees/b7')) {
+        return jsonResponse({ tree: [{ path: 'arch/model.c4', type: 'blob', sha: 'sb7' }] });
+      }
+      if (url.includes('/git/trees/h7')) {
+        return jsonResponse({ tree: [{ path: 'arch/model.c4', type: 'blob', sha: 'sh7' }] });
+      }
+      if (url.endsWith('/blobs/sb7')) return jsonResponse({ encoding: 'base64', content: encodeB64(baseC4) });
+      if (url.endsWith('/blobs/sh7')) return jsonResponse({ encoding: 'base64', content: encodeB64(headC4) });
+      return jsonResponse({}, 404);
+    };
+
+    const events: WorkerEvent[] = [];
+    await runWorkerRequest(
+      {
+        requestId: 1,
+        kind: 'compile-compare',
+        target: { kind: 'github-pr', owner: 'acme', repo: 'widget', pullNumber: 7 },
+        pat: null,
+      },
+      (ev) => events.push(ev),
+      { fetchFn: mockFetch, cache: new LayoutBundleAdapter({ fetchFn: mockFetch }) },
+    );
+
+    const ready = events.at(-1);
+    expect(ready?.phase).toBe('ready');
+    if (ready?.phase === 'ready') {
+      const renamed = ready.payload.diff.elements.find((e) => e.fqn === 'sys.payments');
+      expect(renamed?.status).toBe('renamed');
+      expect(renamed?.previousFqn).toBe('sys.billing');
+      expect(ready.payload.deltaSvg.toLowerCase()).not.toContain('<script');
+      expect(ready.payload.deltaSvg).toContain('Auth &amp; Billing');
+    }
+  });
 });

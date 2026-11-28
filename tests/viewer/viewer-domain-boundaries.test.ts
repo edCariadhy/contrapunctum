@@ -72,14 +72,27 @@ describe('studio-viewer-spa Pure Domain Boundary & ISP Enforcement (T10)', () =>
       'ContentSanitizerPort',
       'LayoutBundleLoaderPort',
       'ViewportCameraPort',
+      'ReviewSubmissionPort',
     ]);
   });
 
-  it('keeps every pure domain file <= 500 LOC', () => {
+  it('keeps pure domain and adapter worker files <= 500 LOC and zero raw fetch in UI components', () => {
     const files = readdirSync(DOMAIN_DIR).filter((f) => f.endsWith('.ts'));
     for (const file of files) {
       const lines = readFileSync(join(DOMAIN_DIR, file), 'utf8').split('\n').length;
       expect(lines, `${file} exceeds 500 LOC`).toBeLessThanOrEqual(500);
+    }
+
+    const adaptersDir = join('packages', 'viewer', 'src', 'adapters');
+    for (const file of readdirSync(adaptersDir).filter((f) => f.endsWith('.ts'))) {
+      const lines = readFileSync(join(adaptersDir, file), 'utf8').split('\n').length;
+      expect(lines, `adapters/${file} exceeds 500 LOC`).toBeLessThanOrEqual(500);
+    }
+
+    const uiDir = join('packages', 'viewer', 'src', 'ui');
+    for (const file of readdirSync(uiDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))) {
+      const content = readFileSync(join(uiDir, file), 'utf8');
+      expect(content, `ui/${file} must not call globalThis.fetch or fetch()`).not.toMatch(/\bfetch\s*\(/);
     }
   });
 });

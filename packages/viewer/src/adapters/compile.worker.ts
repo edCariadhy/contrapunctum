@@ -1,15 +1,5 @@
 import type {
-  ArchElementModel,
-  ArchRelationModel,
-  ArchSnapshotModel,
-  BlastRadiusSubgraphModel,
-  CompileOrDriftDiagnostic,
-  DiffedElementModel,
-  DiffedRelationModel,
-  DynamicViewModel,
-  GraphvizJson0,
   PullRequestFilePatch,
-  SemanticDiffModel,
   TourDefinition,
   WorkerErrorPayload,
   WorkerEvent,
@@ -18,17 +8,19 @@ import type {
 } from '../domain/ports.js';
 import type { StudioRouteTarget } from '../domain/value-objects.js';
 import { type FetchLike, LayoutBundleAdapter } from './layout-bundle-adapter.js';
+import {
+  buildSynthesizedJson0,
+  computeDomainDiffAndBlastRadius,
+  parseVirtualC4Files,
+  renderSanitizedDeltaSvg,
+} from './worker-c4-pipeline.js';
+
+export { parseVirtualC4Files };
 
 export interface WorkerRuntimeDeps {
   readonly fetchFn?: FetchLike;
   readonly cache?: LayoutBundleAdapter;
   readonly selfOrigin?: string;
-}
-
-interface ParsedC4Bundle {
-  readonly snapshot: ArchSnapshotModel;
-  readonly dynamicViews: readonly DynamicViewModel[];
-  readonly diagnostics: readonly CompileOrDriftDiagnostic[];
 }
 
 function assertAllowedUrl(url: string, target: StudioRouteTarget, selfOrigin?: string): void {
@@ -56,292 +48,6 @@ function decodeBase64Utf8(base64: string): string {
     bytes[i] = binary.charCodeAt(i);
   }
   return new TextDecoder().decode(bytes);
-}
-
-/**
- * Deterministic, browser-safe LikeC4 DSL parser for worker isolation tests and cold execution.
- * Extracts elements with 1-based SourceRange, relations, metadata.source, and syntax diagnostics
- * without crashing the Web Worker on malformed .c4 syntax (M4.2).
- */
-export function parseVirtualC4Files(
-  ref: string,
-  files: readonly { readonly path: string; readonly content: string }[],
-): ParsedC4Bundle {
-  const elements: ArchElementModel[] = [];
-  const relations: ArchRelationModel[] = [];
-  const dynamicViews: DynamicViewModel[] = [];
-  const diagnostics: CompileOrDriftDiagnostic[] = [];
-
-  for (const file of files) {
-    if (!file.path.endsWith('.c4') && !file.path.endsWith('.likec4')) {
-      continue;
-    }
-    const lines = file.content.split(/\r?\n/);
-    let braceDepth = 0;
-    const scopeStack: string[] = [];
-    let inModel = false;
-    let inDynamicView: { id: string; title: string; steps: DynamicViewModel['steps'][number][] } | null = null;
-    let currentElementIdx: number | null = null;
-
-    for (let i = 0; i < lines.length; i += 1) {
-      const lineNum = i + 1;
-      const trimmed = lines[i]?.trim() ?? '';
-      if (!trimmed || trimmed.startsWith('//')) {
-        continue;
-      }
-
-      if (/^SYNTAX_ERROR\b|^\}\}\}$|\?\?\?/.test(trimmed)) {
-        diagnostics.push({
-          code: 'SYNTAX_ERROR',
-          severity: 'error',
-          file: file.path,
-          line: lineNum,
-          message: `Malformed LikeC4 syntax near "${trimmed}"`,
-        });
-        continue;
-      }
-
-      const openCount = (trimmed.match(/\{/g) ?? []).length;
-      const closeCount = (trimmed.match(/\}/g) ?? []).length;
-
-      if (/^model\s*\{/.test(trimmed)) {
-        inModel = true;
-        braceDepth += openCount - closeCount;
-        continue;
-      }
-
-      const dynMatch = /^dynamic\s+view\s+([A-Za-z0-9_.-]+)(?:\s+"([^"]*)")?\s*\{/.exec(trimmed);
-      if (dynMatch) {
-        inDynamicView = {
-          id: dynMatch[1] ?? 'dynamic',
-          title: dynMatch[2] ?? dynMatch[1] ?? 'Dynamic View',
-          steps: [],
-        };
-        braceDepth += openCount - closeCount;
-        continue;
-      }
-
-      if (inDynamicView) {
-        if (trimmed === '}') {
-          dynamicViews.push({
-            id: inDynamicView.id,
-            title: inDynamicView.title,
-            steps: inDynamicView.steps,
-          });
-          inDynamicView = null;
-          braceDepth += openCount - closeCount;
-          continue;
-        }
-        const stepMatch = /^([A-Za-z0-9_.-]+)\s*->\s*([A-Za-z0-9_.-]+)(?:\s+"([^"]*)")?/.exec(trimmed);
-        if (stepMatch) {
-          inDynamicView.steps.push({
-            stepNumber: inDynamicView.steps.length + 1,
-            sourceFqn: stepMatch[1] ?? '',
-            targetFqn: stepMatch[2] ?? '',
-            label: stepMatch[3] ?? '',
-          });
-        }
-        braceDepth += openCount - closeCount;
-        continue;
-      }
-
-      if (inModel) {
-        const elMatch = /^([A-Za-z0-9_.-]+)\s*=\s*(system|container|component|actor)\s+"([^"]*)"/.exec(trimmed);
-        if (elMatch) {
-          const localId = elMatch[1] ?? '';
-          const kind = elMatch[2] ?? 'component';
-          const title = elMatch[3] ?? localId;
-          const parentFqn = scopeStack.length > 0 ? (scopeStack[scopeStack.length - 1] ?? null) : null;
-          const fqn = parentFqn ? `${parentFqn}.${localId}` : localId;
-          elements.push({
-            fqn,
-            kind,
-            title,
-            parentFqn,
-            tags: [],
-            metadata: {},
-            sourceRange: { file: file.path, startLine: lineNum, endLine: lineNum },
-          });
-          if (trimmed.includes('{') && !trimmed.includes('}')) {
-            scopeStack.push(fqn);
-            currentElementIdx = elements.length - 1;
-          }
-          braceDepth += openCount - closeCount;
-          continue;
-        }
-
-        const relMatch = /^([A-Za-z0-9_.-]+)\s*->\s*([A-Za-z0-9_.-]+)(?:\s+"([^"]*)")?/.exec(trimmed);
-        if (relMatch) {
-          relations.push({
-            source: relMatch[1] ?? '',
-            target: relMatch[2] ?? '',
-            kind: 'calls',
-            title: relMatch[3] ?? '',
-            sourceRange: { file: file.path, startLine: lineNum, endLine: lineNum },
-          });
-          braceDepth += openCount - closeCount;
-          continue;
-        }
-
-        const metaSourceMatch = /^source\s+"([^"]+)"/.exec(trimmed);
-        if (metaSourceMatch && currentElementIdx !== null) {
-          const prev = elements[currentElementIdx];
-          if (prev) {
-            const existingSource = Array.isArray(prev.metadata.source) ? prev.metadata.source : [];
-            elements[currentElementIdx] = {
-              ...prev,
-              metadata: { ...prev.metadata, source: [...existingSource, metaSourceMatch[1] ?? ''] },
-            };
-          }
-        }
-      }
-
-      braceDepth += openCount - closeCount;
-      if (braceDepth < 0) {
-        diagnostics.push({
-          code: 'SYNTAX_ERROR',
-          severity: 'error',
-          file: file.path,
-          line: lineNum,
-          message: 'Unexpected closing brace "}"',
-        });
-        braceDepth = 0;
-      } else if (closeCount > 0 && scopeStack.length > 0 && trimmed === '}') {
-        scopeStack.pop();
-        currentElementIdx = null;
-      } else if (braceDepth === 0) {
-        inModel = false;
-      }
-    }
-
-    if (braceDepth > 0) {
-      diagnostics.push({
-        code: 'SYNTAX_ERROR',
-        severity: 'error',
-        file: file.path,
-        line: Math.max(1, lines.length),
-        message: 'Unclosed block "{" in LikeC4 file',
-      });
-    }
-  }
-
-  diagnostics.sort((a, b) =>
-    a.file !== b.file ? (a.file < b.file ? -1 : 1) : a.line !== b.line ? a.line - b.line : a.code < b.code ? -1 : 1,
-  );
-
-  return {
-    snapshot: { ref, elements, relations },
-    dynamicViews,
-    diagnostics,
-  };
-}
-
-function computeSimpleDiff(
-  base: ArchSnapshotModel,
-  head: ArchSnapshotModel,
-): {
-  readonly diff: SemanticDiffModel;
-  readonly blastRadius: BlastRadiusSubgraphModel;
-} {
-  const baseByFqn = new Map(base.elements.map((e) => [e.fqn, e]));
-  const headByFqn = new Map(head.elements.map((e) => [e.fqn, e]));
-  const diffElements: DiffedElementModel[] = [];
-
-  for (const h of head.elements) {
-    const b = baseByFqn.get(h.fqn);
-    if (!b) {
-      diffElements.push({ ...h, status: 'added' });
-    } else if (b.title !== h.title || b.kind !== h.kind) {
-      diffElements.push({ ...h, status: 'modified' });
-    } else {
-      diffElements.push({ ...h, status: 'unchanged' });
-    }
-  }
-  for (const b of base.elements) {
-    if (!headByFqn.has(b.fqn)) {
-      diffElements.push({ ...b, status: 'removed' });
-    }
-  }
-
-  const keyOf = (r: ArchRelationModel) => `${r.source}->${r.target}:${r.kind}:${r.title}`;
-  const baseRelKeys = new Set(base.relations.map(keyOf));
-  const headRelKeys = new Set(head.relations.map(keyOf));
-
-  const diffRelations: DiffedRelationModel[] = [];
-  for (const r of head.relations) {
-    diffRelations.push({ ...r, status: baseRelKeys.has(keyOf(r)) ? 'unchanged' : 'added' });
-  }
-  for (const r of base.relations) {
-    if (!headRelKeys.has(keyOf(r))) {
-      diffRelations.push({ ...r, status: 'removed' });
-    }
-  }
-
-  const changedFqns = new Set<string>(diffElements.filter((e) => e.status !== 'unchanged').map((e) => e.fqn));
-  for (const r of diffRelations) {
-    if (r.status !== 'unchanged') {
-      changedFqns.add(r.source);
-      changedFqns.add(r.target);
-    }
-  }
-
-  const neighborFqns = new Set<string>();
-  for (const r of diffRelations) {
-    if (changedFqns.has(r.source) && !changedFqns.has(r.target)) {
-      neighborFqns.add(r.target);
-    }
-    if (changedFqns.has(r.target) && !changedFqns.has(r.source)) {
-      neighborFqns.add(r.source);
-    }
-  }
-
-  const enclosingParents = new Set<string>();
-  for (const fqn of [...changedFqns, ...neighborFqns]) {
-    let cur = headByFqn.get(fqn)?.parentFqn ?? baseByFqn.get(fqn)?.parentFqn ?? null;
-    while (cur) {
-      if (!changedFqns.has(cur) && !neighborFqns.has(cur)) {
-        enclosingParents.add(cur);
-      }
-      cur = headByFqn.get(cur)?.parentFqn ?? baseByFqn.get(cur)?.parentFqn ?? null;
-    }
-  }
-
-  const included = new Set([...changedFqns, ...neighborFqns, ...enclosingParents]);
-  return {
-    diff: { baseRef: base.ref, headRef: head.ref, elements: diffElements, relations: diffRelations },
-    blastRadius: {
-      changedFqns: [...changedFqns].sort(),
-      neighbor1HopFqns: [...neighborFqns].sort(),
-      enclosingParentFqns: [...enclosingParents].sort(),
-      elements: diffElements.filter((e) => included.has(e.fqn)),
-      relations: diffRelations.filter((r) => included.has(r.source) && included.has(r.target)),
-    },
-  };
-}
-
-function buildSynthesizedJson0(name: string, elements: readonly ArchElementModel[]): GraphvizJson0 {
-  return {
-    name,
-    bb: '0,0,800,600',
-    objects: elements.map((el, idx) => ({
-      _gvid: idx,
-      name: el.fqn,
-      id: el.fqn,
-      pos: `${100 + (idx % 4) * 180},${120 + Math.floor(idx / 4) * 120}`,
-      width: '2',
-      height: '1',
-    })),
-  };
-}
-
-function buildFallbackSvg(elements: readonly DiffedElementModel[]): string {
-  const nodes = elements
-    .map(
-      (el, idx) =>
-        `<g id="${el.fqn}"><rect x="${40 + idx * 170}" y="40" width="140" height="60"/><text x="${50 + idx * 170}" y="75">${el.title}</text></g>`,
-    )
-    .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PR Architecture Delta" viewBox="0 0 800 300"><rect data-cp-backdrop="true" width="100%" height="100%" fill="#f8fafc"/>${nodes}</svg>`;
 }
 
 async function fetchGitHubJson<T>(
@@ -538,7 +244,6 @@ export async function runWorkerRequest(
       }
 
       const isRelevant = (p: string) => p.endsWith('.c4') || p.endsWith('.likec4') || p === 'contrapunctum.config.json';
-
       const blobCache = new Map<string, string>();
       const readBlob = async (sha: string): Promise<string | null> => {
         const hit = blobCache.get(sha);
@@ -567,7 +272,6 @@ export async function runWorkerRequest(
           baseFiles.push({ path: entry.path, content });
         }
       }
-
       for (const entry of headTreeRes.data.tree) {
         if (entry.type === 'blob' && isRelevant(entry.path)) {
           const content = await readBlob(entry.sha);
@@ -608,12 +312,12 @@ export async function runWorkerRequest(
     }
 
     emit({ requestId, phase: 'diffing', detail: 'Computing semantic diff and 1-hop blast radius' });
-    const { diff, blastRadius } = computeSimpleDiff(parsedBase.snapshot, parsedHead.snapshot);
+    const { diff, blastRadius } = computeDomainDiffAndBlastRadius(parsedBase.snapshot, parsedHead.snapshot);
 
     emit({ requestId, phase: 'layout', detail: 'Computing Graphviz WASM layout' });
     const baseLayoutJson0 = buildSynthesizedJson0('base', parsedBase.snapshot.elements);
     const deltaLayoutJson0 = buildSynthesizedJson0('delta', blastRadius.elements);
-    const deltaSvg = buildFallbackSvg(blastRadius.elements);
+    const deltaSvg = renderSanitizedDeltaSvg(blastRadius.elements);
 
     const payload: WorkerReadyPayload = {
       repoKey,
@@ -645,7 +349,6 @@ export async function runWorkerRequest(
   }
 }
 
-// Attach dedicated Web Worker global listener when executing inside a Worker context
 const scope = globalThis as unknown as {
   WorkerGlobalScope?: unknown;
   onmessage?: ((ev: MessageEvent<WorkerRequest>) => void) | null;

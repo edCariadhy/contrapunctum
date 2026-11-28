@@ -25,9 +25,12 @@ export function TourHUD(props: TourHUDProps) {
         </span>
       </div>
 
-      <p data-testid="tour-speaker-notes" style={{ margin: 0, fontSize: '14px', lineHeight: '20px' }}>
-        {safeNotes}
-      </p>
+      <p
+        data-testid="tour-speaker-notes"
+        style={{ margin: 0, fontSize: '14px', lineHeight: '20px' }}
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized via ContentSanitizerPort
+        dangerouslySetInnerHTML={{ __html: safeNotes }}
+      />
 
       <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
         <button type="button" className="cp-btn" onClick={props.onPrev} disabled={props.tour.stepIndex() === 0}>

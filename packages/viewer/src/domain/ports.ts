@@ -238,6 +238,10 @@ export interface PublishedReviewReceipt {
   readonly htmlUrl: string;
 }
 
+export type ReviewPublishResult =
+  | { readonly ok: true; readonly receipt: PublishedReviewReceipt }
+  | { readonly ok: false; readonly status: number; readonly message: string };
+
 // --- Consumer-Owned SOLID ISP Ports (<= 4 methods each) ---
 
 export interface WorkerPipelinePort {
@@ -267,4 +271,12 @@ export interface ViewportCameraPort {
   fitBounds(bounds: Rect, durationMs: number): void;
   setViewport(viewport: ViewportTransform, durationMs: number): void;
   prefersReducedMotion(): boolean;
+}
+
+export interface ReviewSubmissionPort {
+  submitReview(
+    target: Extract<StudioRouteTarget, { readonly kind: 'github-pr' }>,
+    payload: SubmittedReviewPayload,
+    pat: string,
+  ): Promise<ReviewPublishResult>;
 }

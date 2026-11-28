@@ -45,7 +45,7 @@ export type ScreenState =
 
 export type SessionEffect =
   | { readonly type: 'dispatch-worker'; readonly requestId: number; readonly target: StudioRouteTarget }
-  | { readonly type: 'fetch-bundle'; readonly bundleUrl: string }
+  | { readonly type: 'fetch-bundle'; readonly requestId: number; readonly bundleUrl: string }
   | { readonly type: 'announce-aria'; readonly message: string }
   | { readonly type: 'clear-pat-vault' }
   | { readonly type: 'open-pat-modal' }
@@ -74,7 +74,7 @@ export interface StudioSessionState {
 
 export type StudioCommand =
   | { readonly type: 'load-target'; readonly target: StudioRouteTarget; readonly bundleUrl?: string }
-  | { readonly type: 'hydrate-bundle'; readonly bundle: LayoutBundleV1 }
+  | { readonly type: 'hydrate-bundle'; readonly requestId: number; readonly bundle: LayoutBundleV1 }
   | { readonly type: 'worker-event'; readonly event: WorkerEvent }
   | { readonly type: 'toggle-mode'; readonly mode: StudioMode }
   | { readonly type: 'set-view-scope'; readonly scope: ViewScope }

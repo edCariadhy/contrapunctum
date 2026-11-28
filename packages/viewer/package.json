@@ -16,6 +16,8 @@
     "test": "vitest run ../../tests/viewer"
   },
   "dependencies": {
+    "@contrapunctum/core": "workspace:*",
+    "@contrapunctum/svg": "workspace:*",
     "@likec4/diagram": "^1.61.1",
     "dompurify": "^3.5.0",
     "react": "^19.3.1",

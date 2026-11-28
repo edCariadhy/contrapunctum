@@ -283,6 +283,7 @@ describe('T5 ReviewTrayAggregate & StudioSessionAggregate', () => {
     // Cold bundle hydration while worker runs
     const hyd = session.dispatch({
       type: 'hydrate-bundle',
+      requestId: 1,
       bundle: {
         schemaVersion: '1.0',
         repoKey: 'acme/widget',
@@ -305,6 +306,23 @@ describe('T5 ReviewTrayAggregate & StudioSessionAggregate', () => {
       target: { kind: 'github-pr', owner: 'acme', repo: 'widget', pullNumber: 43 },
     }).nextState;
     expect(session.state.activeRequestId.value).toBe(2);
+
+    // Stale hydrate-bundle for requestId 1 MUST be discarded silently (M4.1)
+    const staleHydrate = session.dispatch({
+      type: 'hydrate-bundle',
+      requestId: 1,
+      bundle: {
+        schemaVersion: '1.0',
+        repoKey: 'acme/widget',
+        baseSha: 'base001',
+        headSha: 'stale_sha',
+        deltaSvg: '<svg/>',
+        baseLayoutJson0: { name: 'base' },
+        deltaLayoutJson0: { name: 'delta' },
+      },
+    });
+    expect(staleHydrate.effects).toEqual([]);
+    expect(staleHydrate.nextState.state.hydratedBundle).toBeNull();
 
     // Stale event for requestId 1 MUST be discarded silently (M4.1)
     const stale = session.dispatch({
@@ -330,6 +348,24 @@ describe('T5 ReviewTrayAggregate & StudioSessionAggregate', () => {
       viewport: { x: 12, y: 24, zoom: 1.5 },
     }).nextState;
     expect(session.state.navigation.depth()).toBe(2);
+
+    // Regression (M6.2): Backspace inside textarea/input/select/contentEditable MUST NOT pop breadcrumbs in pr-review mode
+    for (const ctx of [
+      { key: 'Backspace', targetTagName: 'TEXTAREA' },
+      { key: 'Backspace', targetTagName: 'INPUT' },
+      { key: 'Backspace', targetTagName: 'SELECT' },
+      { key: 'Backspace', targetTagName: 'DIV', isContentEditable: true },
+    ]) {
+      const ignored = session.dispatch({ type: 'handle-keyboard', ctx });
+      expect(ignored.nextState.state.navigation.depth()).toBe(2);
+    }
+
+    // Backspace on non-editable canvas in pr-review mode pops breadcrumb
+    const popped = session.dispatch({
+      type: 'handle-keyboard',
+      ctx: { key: 'Backspace', targetTagName: 'DIV' },
+    });
+    expect(popped.nextState.state.navigation.depth()).toBe(1);
 
     session = session.dispatch({ type: 'toggle-mode', mode: 'guided-tour' }).nextState;
     expect(session.state.mode).toBe('guided-tour');

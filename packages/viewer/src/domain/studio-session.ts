@@ -17,7 +17,12 @@ import type {
   ThemeMode,
   ViewScope,
 } from './studio-session-types.js';
-import { type KeyboardDispatchContext, type StudioMode, TourController } from './tour-controller.js';
+import {
+  type KeyboardDispatchContext,
+  KeyboardDispatchSpec,
+  type StudioMode,
+  TourController,
+} from './tour-controller.js';
 import {
   type BreadcrumbFrame,
   BreadcrumbViewportStack,
@@ -97,7 +102,7 @@ export class StudioSessionAggregate {
       case 'load-target':
         return this.loadTarget(command.target, command.bundleUrl);
       case 'hydrate-bundle':
-        return this.hydrateFromBundle(command.bundle);
+        return this.hydrateFromBundle(command.requestId, command.bundle);
       case 'worker-event':
         return this.receiveWorkerEvent(command.event);
       case 'toggle-mode':
@@ -181,7 +186,7 @@ export class StudioSessionAggregate {
       { type: 'dispatch-worker', requestId: nextToken.value, target },
       { type: 'announce-aria', message: 'Fetching repository refs' },
     ];
-    if (bundleUrl) effects.push({ type: 'fetch-bundle', bundleUrl });
+    if (bundleUrl) effects.push({ type: 'fetch-bundle', requestId: nextToken.value, bundleUrl });
     return {
       nextState: this.withState({
         activeRequestId: nextToken,
@@ -201,7 +206,8 @@ export class StudioSessionAggregate {
     };
   }
 
-  hydrateFromBundle(bundle: LayoutBundleV1): DispatchOutcome {
+  hydrateFromBundle(requestId: number, bundle: LayoutBundleV1): DispatchOutcome {
+    if (!this.state.activeRequestId.matches(requestId)) return { nextState: this, effects: [] };
     if (this.state.screenState.kind === 'ready') return { nextState: this, effects: [] };
     const phase = this.state.screenState.kind === 'loading' ? this.state.screenState.phase : 'fetching';
     const detail =
@@ -331,8 +337,12 @@ export class StudioSessionAggregate {
   }
 
   handleKeyboard(ctx: Omit<KeyboardDispatchContext, 'mode'>): DispatchOutcome {
+    const fullCtx: KeyboardDispatchContext = { ...ctx, mode: this.state.mode };
+    if (!KeyboardDispatchSpec.isSatisfiedBy(fullCtx)) {
+      return { nextState: this, effects: [] };
+    }
     if (this.state.mode === 'guided-tour') {
-      const outcome = this.state.tour.handleKey({ ...ctx, mode: 'guided-tour' });
+      const outcome = this.state.tour.handleKey(fullCtx);
       if (!outcome.handled) return { nextState: this, effects: [] };
       if (outcome.action === 'exit') {
         return {

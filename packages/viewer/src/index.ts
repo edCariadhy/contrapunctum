@@ -11,3 +11,4 @@ export * from './adapters/dompurify-sanitizer-adapter.js';
 export * from './adapters/layout-bundle-adapter.js';
 export * from './adapters/worker-pipeline-adapter.js';
 export * from './adapters/camera-adapter.js';
+export * from './adapters/github-review-adapter.js';

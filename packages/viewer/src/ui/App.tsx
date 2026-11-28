@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CameraAdapter } from '../adapters/camera-adapter.js';
 import { DomPurifySanitizerAdapter } from '../adapters/dompurify-sanitizer-adapter.js';
+import { GitHubReviewAdapter } from '../adapters/github-review-adapter.js';
 import { LayoutBundleAdapter } from '../adapters/layout-bundle-adapter.js';
 import { PatVaultAdapter } from '../adapters/pat-vault-adapter.js';
 import { parseStudioRoute } from '../adapters/route-parser.js';
@@ -10,7 +11,8 @@ import type {
   ContentSanitizerPort,
   CredentialVaultPort,
   LayoutBundleLoaderPort,
-  PublishedReviewReceipt,
+  ReviewPublishResult,
+  ReviewSubmissionPort,
   SubmittedReviewPayload,
   ViewportCameraPort,
   WorkerPipelinePort,
@@ -31,10 +33,7 @@ export type SubmitReviewFn = (
   target: Extract<StudioRouteTarget, { readonly kind: 'github-pr' }>,
   payload: SubmittedReviewPayload,
   pat: string,
-) => Promise<
-  | { readonly ok: true; readonly receipt: PublishedReviewReceipt }
-  | { readonly ok: false; readonly status: number; readonly message: string }
->;
+) => Promise<ReviewPublishResult>;
 
 export interface AppProps {
   readonly initialTarget?: StudioRouteTarget | null;
@@ -44,46 +43,11 @@ export interface AppProps {
   readonly sanitizer?: ContentSanitizerPort;
   readonly bundleLoader?: LayoutBundleLoaderPort;
   readonly camera?: ViewportCameraPort;
+  readonly reviewSubmitter?: ReviewSubmissionPort;
   readonly submitReviewFn?: SubmitReviewFn;
 }
 
 const spotlightPolicy = new DynamicSpotlightPolicy();
-
-async function defaultSubmitReview(
-  target: Extract<StudioRouteTarget, { readonly kind: 'github-pr' }>,
-  payload: SubmittedReviewPayload,
-  pat: string,
-): Promise<
-  | { readonly ok: true; readonly receipt: PublishedReviewReceipt }
-  | { readonly ok: false; readonly status: number; readonly message: string }
-> {
-  const url = `https://api.github.com/repos/${target.owner}/${target.repo}/pulls/${target.pullNumber}/reviews`;
-  const res = await globalThis.fetch(url, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${pat}`,
-    },
-    body: JSON.stringify(payload),
-  });
-  if (res.ok) {
-    const data = (await res.json()) as { readonly id?: number | string; readonly html_url?: string };
-    return {
-      ok: true,
-      receipt: {
-        id: data.id ?? 'review',
-        htmlUrl: data.html_url ?? `https://github.com/${target.owner}/${target.repo}/pull/${target.pullNumber}`,
-      },
-    };
-  }
-  const errBody = await res.text().catch(() => '');
-  return {
-    ok: false,
-    status: res.status,
-    message: errBody || `GitHub review submission failed with HTTP ${res.status}`,
-  };
-}
 
 export function App(props: AppProps) {
   const workerPipeline = useMemo(() => props.workerPipeline ?? new WorkerPipelineAdapter(), [props.workerPipeline]);
@@ -91,7 +55,11 @@ export function App(props: AppProps) {
   const sanitizer = useMemo(() => props.sanitizer ?? new DomPurifySanitizerAdapter(), [props.sanitizer]);
   const bundleLoader = useMemo(() => props.bundleLoader ?? new LayoutBundleAdapter(), [props.bundleLoader]);
   const camera = useMemo(() => props.camera ?? new CameraAdapter(), [props.camera]);
-  const submitReviewFn = props.submitReviewFn ?? defaultSubmitReview;
+  const reviewSubmitter = useMemo<ReviewSubmissionPort>(() => {
+    if (props.reviewSubmitter) return props.reviewSubmitter;
+    if (props.submitReviewFn) return { submitReview: props.submitReviewFn };
+    return new GitHubReviewAdapter();
+  }, [props.reviewSubmitter, props.submitReviewFn]);
 
   const [session, setSession] = useState<StudioSessionAggregate>(() =>
     StudioSessionAggregate.initial(camera.prefersReducedMotion()),
@@ -118,7 +86,11 @@ export function App(props: AppProps) {
           case 'fetch-bundle':
             void bundleLoader.loadBundle(eff.bundleUrl).then((bundle) => {
               if (!bundle) return;
-              const out = sessionRef.current.dispatch({ type: 'hydrate-bundle', bundle });
+              const out = sessionRef.current.dispatch({
+                type: 'hydrate-bundle',
+                requestId: eff.requestId,
+                bundle,
+              });
               sessionRef.current = out.nextState;
               setSession(out.nextState);
               runEffects(out.effects);
@@ -153,7 +125,7 @@ export function App(props: AppProps) {
               setPatModalOpen(true);
               break;
             }
-            void submitReviewFn(eff.target, eff.payload, token).then((res) => {
+            void reviewSubmitter.submitReview(eff.target, eff.payload, token).then((res) => {
               const cmd = res.ok
                 ? ({ type: 'review-submit-succeeded', receipt: res.receipt } as const)
                 : ({ type: 'review-submit-failed', status: res.status, message: res.message } as const);
@@ -167,7 +139,7 @@ export function App(props: AppProps) {
         }
       }
     },
-    [bundleLoader, camera, patVault, submitReviewFn, workerPipeline],
+    [bundleLoader, camera, patVault, reviewSubmitter, workerPipeline],
   );
 
   const dispatch = useCallback(

@@ -266,4 +266,33 @@ describe('AC-8 Native GitHub PR Review Submission & Offline Parity (T9 / FIX-AC8
     fireEvent.click(screen.getByRole('tab', { name: /Review Tray/i }));
     expect(screen.getByTestId('offline-submit-notice')).toBeTruthy();
   });
+
+  it('renders StudioCanvas node titles with ampersands cleanly without &amp; corruption while stripping XSS', async () => {
+    const [billingEl] = FIX_AC8_PAYLOAD.blastRadius.elements;
+    if (!billingEl) throw new Error('Expected billing element fixture');
+    const xssPayload: WorkerReadyPayload = {
+      ...FIX_AC8_PAYLOAD,
+      blastRadius: {
+        ...FIX_AC8_PAYLOAD.blastRadius,
+        elements: [
+          {
+            ...billingEl,
+            title: 'Auth & Billing <script>alert(1)</script>',
+          },
+        ],
+      },
+    };
+
+    render(
+      createElement(App, {
+        initialTarget: { kind: 'github-pr', owner: 'acme', repo: 'widget', pullNumber: 42 },
+        workerPipeline: createStubPipeline(xssPayload),
+      }),
+    );
+
+    const nodeBtn = await screen.findByRole('button', { name: /Auth & Billing/i });
+    expect(nodeBtn.textContent).toContain('Auth & Billing');
+    expect(nodeBtn.textContent).not.toContain('&amp;');
+    expect(nodeBtn.innerHTML.toLowerCase()).not.toContain('<script');
+  });
 });
