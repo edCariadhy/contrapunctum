@@ -38,8 +38,8 @@ jobs:
             echo "::error::track:fix allows at most 3 changed files (got $file_count). Add track:epic label and link docs/epics/<slug>/."
             exit 1
           fi
-          if printf '%s\n' "$changed_files" | grep -Eq '(^|/)internal/domain/|(^|/)ports\.go$'; then
-            echo "::error::track:fix forbids core domain or ports.go edits. Escalate to track:epic."
+          if printf '%s\n' "$changed_files" | grep -Eq '(^|/)packages/core/src/|(^|/)internal/domain/|(^|/)ports\.(go|ts)$'; then
+            echo "::error::track:fix forbids core domain or ports edits. Escalate to track:epic."
             exit 1
           fi
           changed_loc=$(git diff --numstat "$BASE_SHA" "$HEAD_SHA" | awk '{ins+=$1; del+=$2} END {print ins+del+0}')
