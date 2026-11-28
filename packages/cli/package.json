@@ -1,0 +1,26 @@
+{
+  "name": "@contrapunctum/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic CLI oracle, offline local studio host, and GitHub Action runner for contrapunctum",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "contrapunctum": "./dist/bin.js"
+  },
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "dependencies": {
+    "@contrapunctum/core": "workspace:*",
+    "@contrapunctum/svg": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node --input-type=module -e \"import { build } from '../../node_modules/.pnpm/node_modules/esbuild/lib/main.js'; await build({ entryPoints: ['src/bin.ts'], bundle: true, platform: 'node', format: 'esm', outfile: 'dist/bin.js', external: ['picomatch'] });\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run ../../tests/cli"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

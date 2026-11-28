@@ -1,0 +1,11 @@
+export { createCliApplication } from './composition-root.js';
+export { CliApplication } from './domain/application.js';
+export { BindAddress } from './domain/bind-address.js';
+export { CheckJsonReport } from './domain/check-report.js';
+export { CliExecutionSession } from './domain/cli-session.js';
+export { CliUsageError, ContrapunctumConfig, ContrapunctumConfigFactory } from './domain/config.js';
+export { CliExitCode } from './domain/exit-code.js';
+export { RefSpec } from './domain/ref-spec.js';
+export { SlashCommandCommentCard, SlashCommandInvocation } from './domain/slash-command.js';
+export { SlashCommandAuthorizationGate } from './domain/slash-gate.js';
+export { WorkflowSecurityAuditor } from './domain/workflow-audit.js';
