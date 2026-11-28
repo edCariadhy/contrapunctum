@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SvgSecuritySpecification, VisualAccessibilitySpecification } from '../../packages/svg/src/domain/specifications.js';
+import { SvgDomainError } from '../../packages/svg/src/domain/errors.js';
+import {
+  SvgSecuritySpecification,
+  VisualAccessibilitySpecification,
+} from '../../packages/svg/src/domain/specifications.js';
 import { SanitizedSvg, SvgSanitizer } from '../../packages/svg/src/domain/svg-sanitizer.js';
 
 describe('SvgSanitizer, SanitizedSvg & SvgSecuritySpecification', () => {
@@ -45,7 +49,8 @@ describe('SvgSanitizer, SanitizedSvg & SvgSecuritySpecification', () => {
   });
 
   it('injects explicit dark/light data-cp-backdrop, role="img", and escaped aria-label', () => {
-    const rawSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g><text x="10" y="20" fill="#f0f6fc">[+] Node</text></g></svg>';
+    const rawSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g><text x="10" y="20" fill="#f0f6fc">[+] Node</text></g></svg>';
     const sanitized = sanitizer.sanitize(rawSvg, { theme: 'dark', includeBadges: true }, 'PR "Delta" <1>');
     const out = sanitized.toString();
 
@@ -70,9 +75,20 @@ describe('SvgSanitizer, SanitizedSvg & SvgSecuritySpecification', () => {
       expect(sanitizer.verify(payload).length).toBeGreaterThan(0);
     }
 
-    // Cannot construct SanitizedSvg directly via public new()
+    // Cannot construct SanitizedSvg directly via public new() or bypass via static factory
+    expect('fromSanitizer' in SanitizedSvg).toBe(false);
     const ctor = SanitizedSvg as unknown as new (...args: unknown[]) => SanitizedSvg;
     expect(() => new ctor('<svg><script>alert(1)</script></svg>')).toThrow();
+
+    // Throws typed SvgDomainError('XSS_POLICY_VIOLATION') when root <svg> is missing
+    let caught: unknown;
+    try {
+      sanitizer.sanitize('<div>not an svg</div>', { theme: 'light' });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(SvgDomainError);
+    expect((caught as SvgDomainError).code).toBe('XSS_POLICY_VIOLATION');
   });
 
   it('flags missing backdrop or missing non-color badges in VisualAccessibilitySpecification', () => {

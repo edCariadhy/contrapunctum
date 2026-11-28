@@ -3,15 +3,15 @@ import { SlashCommandInvocation } from './slash-command.js';
 
 export interface Specification<T> {
   isSatisfiedBy(candidate: T): boolean;
-  and<U extends T>(other: Specification<U>): Specification<U>;
+  and<U>(other: Specification<U>): Specification<T & U>;
   not(): Specification<T>;
 }
 
 export abstract class BaseSpecification<T> implements Specification<T> {
   abstract isSatisfiedBy(candidate: T): boolean;
 
-  and<U extends T>(other: Specification<U>): Specification<U> {
-    return new AndSpecification<U>(this, other);
+  and<U>(other: Specification<U>): Specification<T & U> {
+    return new AndSpecification<T, U>(this, other);
   }
 
   not(): Specification<T> {
@@ -19,15 +19,15 @@ export abstract class BaseSpecification<T> implements Specification<T> {
   }
 }
 
-class AndSpecification<T> extends BaseSpecification<T> {
+class AndSpecification<T, U> extends BaseSpecification<T & U> {
   constructor(
     private readonly left: Specification<T>,
-    private readonly right: Specification<T>,
+    private readonly right: Specification<U>,
   ) {
     super();
   }
 
-  isSatisfiedBy(candidate: T): boolean {
+  isSatisfiedBy(candidate: T & U): boolean {
     return this.left.isSatisfiedBy(candidate) && this.right.isSatisfiedBy(candidate);
   }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type {
+  GraphvizLayoutFormat,
   GraphvizLike,
   GraphvizLoader,
 } from '../../packages/svg/src/adapters/wasm-graphviz-adapter.js';
@@ -22,7 +23,7 @@ describe('WasmGraphvizAdapter', () => {
     expect(loader).toHaveBeenCalledTimes(1);
 
     resolveLoad({
-      layout: (dot: string, format: string) => {
+      layout: (dot: string, format?: GraphvizLayoutFormat) => {
         if (format === 'svg') {
           return '<svg xmlns="http://www.w3.org/2000/svg"><g><text x="0" y="0">[+] A</text></g></svg>';
         }
@@ -42,25 +43,23 @@ describe('WasmGraphvizAdapter', () => {
     const sequence: string[] = [];
 
     const loader: GraphvizLoader = async () => ({
-      layout: (_dot: string, format: string) => {
-        activeCalls.push(format);
+      layout: (_dot: string, format?: GraphvizLayoutFormat) => {
+        const fmt = format ?? 'svg';
+        activeCalls.push(fmt);
         expect(activeCalls).toHaveLength(1);
-        sequence.push(`start:${format}`);
+        sequence.push(`start:${fmt}`);
         const res =
-          format === 'svg'
+          fmt === 'svg'
             ? '<svg xmlns="http://www.w3.org/2000/svg"><text>[+] A</text></svg>'
             : JSON.stringify({ name: 'g', bb: '0,0,100,50' });
-        sequence.push(`end:${format}`);
+        sequence.push(`end:${fmt}`);
         activeCalls.pop();
         return res;
       },
     });
 
     const adapter = new WasmGraphvizAdapter(loader);
-    await Promise.all([
-      adapter.layoutSvg('digraph {}', { theme: 'dark' }),
-      adapter.layoutJson('digraph {}'),
-    ]);
+    await Promise.all([adapter.layoutSvg('digraph {}', { theme: 'dark' }), adapter.layoutJson('digraph {}')]);
 
     expect(sequence).toEqual(['start:svg', 'end:svg', 'start:json0', 'end:json0']);
   });

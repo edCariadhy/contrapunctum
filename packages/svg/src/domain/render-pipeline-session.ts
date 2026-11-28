@@ -8,13 +8,7 @@ import type { SanitizedSvg } from './svg-sanitizer.js';
 import { ThemePalette } from './theme-palette.js';
 import type { DeltaSvgRenderOptions, RenderedDeltaResult } from './types.js';
 
-export type PipelinePhase =
-  | 'Idle'
-  | 'DotEmitted'
-  | 'LayoutComputed'
-  | 'Sanitized'
-  | 'Completed'
-  | 'Failed';
+export type PipelinePhase = 'Idle' | 'DotEmitted' | 'LayoutComputed' | 'Sanitized' | 'Completed' | 'Failed';
 
 export interface BundleMeta {
   readonly viewId?: string;
@@ -77,15 +71,16 @@ export class RenderPipelineSession {
 
   get dot(): string {
     if (this.state.phase !== 'DotEmitted' && this.state.phase !== 'LayoutComputed') {
-      throw new SvgDomainError(
-        'INVALID_PIPELINE_STATE',
-        `DOT source is unavailable in phase "${this.state.phase}"`,
-      );
+      throw new SvgDomainError('INVALID_PIPELINE_STATE', `DOT source is unavailable in phase "${this.state.phase}"`);
     }
     return this.state.doc.dot;
   }
 
-  get failure(): { readonly code: RenderErrorCode; readonly message: string; readonly failedAtPhase: PipelinePhase } | null {
+  get failure(): {
+    readonly code: RenderErrorCode;
+    readonly message: string;
+    readonly failedAtPhase: PipelinePhase;
+  } | null {
     if (this.state.phase !== 'Failed') {
       return null;
     }
@@ -102,10 +97,7 @@ export class RenderPipelineSession {
     renameMap?: ReadonlyMap<string, string>,
   ): RenderPipelineSession {
     if (this.state.phase !== 'Idle') {
-      throw new SvgDomainError(
-        'INVALID_PIPELINE_STATE',
-        `Cannot emitDot() from phase "${this.state.phase}"`,
-      );
+      throw new SvgDomainError('INVALID_PIPELINE_STATE', `Cannot emitDot() from phase "${this.state.phase}"`);
     }
     const palette = ThemePalette.forMode(options.theme);
     const graph = CanonicalDotGraph.fromBlastRadius(subgraph, palette, options, renameMap);
@@ -118,10 +110,7 @@ export class RenderPipelineSession {
 
   recordRawLayout(rawSvg: string, rawJson0: GraphvizJson0): RenderPipelineSession {
     if (this.state.phase !== 'DotEmitted') {
-      throw new SvgDomainError(
-        'INVALID_PIPELINE_STATE',
-        `Cannot recordRawLayout() from phase "${this.state.phase}"`,
-      );
+      throw new SvgDomainError('INVALID_PIPELINE_STATE', `Cannot recordRawLayout() from phase "${this.state.phase}"`);
     }
     if (!/<svg\b/i.test(rawSvg)) {
       throw new SvgDomainError('WASM_LAYOUT_ERROR', 'Raw layout output does not contain an <svg> root element');
@@ -142,10 +131,7 @@ export class RenderPipelineSession {
 
   sanitizeSvg(sanitizer: SvgSanitizerPort): RenderPipelineSession {
     if (this.state.phase !== 'LayoutComputed') {
-      throw new SvgDomainError(
-        'INVALID_PIPELINE_STATE',
-        `Cannot sanitizeSvg() from phase "${this.state.phase}"`,
-      );
+      throw new SvgDomainError('INVALID_PIPELINE_STATE', `Cannot sanitizeSvg() from phase "${this.state.phase}"`);
     }
     const ariaLabel = this.state.options.title ?? 'PR Architecture Delta';
     const sanitized = sanitizer.sanitize(this.state.rawSvg, this.state.options, ariaLabel);
@@ -171,10 +157,7 @@ export class RenderPipelineSession {
 
   buildBundle(meta: BundleMeta): RenderPipelineSession {
     if (this.state.phase !== 'Sanitized') {
-      throw new SvgDomainError(
-        'INVALID_PIPELINE_STATE',
-        `Cannot buildBundle() from phase "${this.state.phase}"`,
-      );
+      throw new SvgDomainError('INVALID_PIPELINE_STATE', `Cannot buildBundle() from phase "${this.state.phase}"`);
     }
     const bundleDoc = LayoutBundleDocument.fromGraphvizJson0({
       viewId: meta.viewId ?? this.state.options.viewId ?? 'pr-delta',
@@ -201,10 +184,7 @@ export class RenderPipelineSession {
 
   finalize(): RenderPipelineSession {
     if (this.state.phase !== 'Sanitized') {
-      throw new SvgDomainError(
-        'INVALID_PIPELINE_STATE',
-        `Cannot finalize() from phase "${this.state.phase}"`,
-      );
+      throw new SvgDomainError('INVALID_PIPELINE_STATE', `Cannot finalize() from phase "${this.state.phase}"`);
     }
     return new RenderPipelineSession({
       phase: 'Completed',
@@ -223,10 +203,7 @@ export class RenderPipelineSession {
       this.state.phase !== 'LayoutComputed' &&
       this.state.phase !== 'Sanitized'
     ) {
-      throw new SvgDomainError(
-        'INVALID_PIPELINE_STATE',
-        `Cannot recordFailure() from phase "${this.state.phase}"`,
-      );
+      throw new SvgDomainError('INVALID_PIPELINE_STATE', `Cannot recordFailure() from phase "${this.state.phase}"`);
     }
     return new RenderPipelineSession({
       phase: 'Failed',
@@ -238,10 +215,7 @@ export class RenderPipelineSession {
 
   reset(): RenderPipelineSession {
     if (this.state.phase !== 'Failed' && this.state.phase !== 'Completed') {
-      throw new SvgDomainError(
-        'INVALID_PIPELINE_STATE',
-        `Cannot reset() from phase "${this.state.phase}"`,
-      );
+      throw new SvgDomainError('INVALID_PIPELINE_STATE', `Cannot reset() from phase "${this.state.phase}"`);
     }
     return RenderPipelineSession.create();
   }

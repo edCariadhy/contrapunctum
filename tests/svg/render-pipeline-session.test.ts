@@ -7,20 +7,66 @@ function makeSimpleSubgraph() {
   const base = ArchSnapshot.create({
     ref: 'base',
     elements: [
-      { fqn: 'c1.sys', kind: 'system', title: 'Sys', parentFqn: null, tags: [], metadata: {}, sourceRange: { file: 'm.c4', startLine: 1, endLine: 5 } },
-      { fqn: 'c1.sys.c3.a', kind: 'component', title: 'A', parentFqn: 'c1.sys', tags: [], metadata: {}, sourceRange: { file: 'm.c4', startLine: 2, endLine: 3 } },
+      {
+        fqn: 'c1.sys',
+        kind: 'system',
+        title: 'Sys',
+        parentFqn: null,
+        tags: [],
+        metadata: {},
+        sourceRange: { file: 'm.c4', startLine: 1, endLine: 5 },
+      },
+      {
+        fqn: 'c1.sys.c3.a',
+        kind: 'component',
+        title: 'A',
+        parentFqn: 'c1.sys',
+        tags: [],
+        metadata: {},
+        sourceRange: { file: 'm.c4', startLine: 2, endLine: 3 },
+      },
     ],
     relations: [],
   });
   const head = ArchSnapshot.create({
     ref: 'head',
     elements: [
-      { fqn: 'c1.sys', kind: 'system', title: 'Sys', parentFqn: null, tags: [], metadata: {}, sourceRange: { file: 'm.c4', startLine: 1, endLine: 8 } },
-      { fqn: 'c1.sys.c3.a', kind: 'component', title: 'A', parentFqn: 'c1.sys', tags: [], metadata: {}, sourceRange: { file: 'm.c4', startLine: 2, endLine: 3 } },
-      { fqn: 'c1.sys.c3.b', kind: 'component', title: 'B', parentFqn: 'c1.sys', tags: [], metadata: {}, sourceRange: { file: 'm.c4', startLine: 4, endLine: 5 } },
+      {
+        fqn: 'c1.sys',
+        kind: 'system',
+        title: 'Sys',
+        parentFqn: null,
+        tags: [],
+        metadata: {},
+        sourceRange: { file: 'm.c4', startLine: 1, endLine: 8 },
+      },
+      {
+        fqn: 'c1.sys.c3.a',
+        kind: 'component',
+        title: 'A',
+        parentFqn: 'c1.sys',
+        tags: [],
+        metadata: {},
+        sourceRange: { file: 'm.c4', startLine: 2, endLine: 3 },
+      },
+      {
+        fqn: 'c1.sys.c3.b',
+        kind: 'component',
+        title: 'B',
+        parentFqn: 'c1.sys',
+        tags: [],
+        metadata: {},
+        sourceRange: { file: 'm.c4', startLine: 4, endLine: 5 },
+      },
     ],
     relations: [
-      { source: 'c1.sys.c3.a', target: 'c1.sys.c3.b', kind: 'calls', title: 'uses', sourceRange: { file: 'm.c4', startLine: 6, endLine: 6 } },
+      {
+        source: 'c1.sys.c3.a',
+        target: 'c1.sys.c3.b',
+        kind: 'calls',
+        title: 'uses',
+        sourceRange: { file: 'm.c4', startLine: 6, endLine: 6 },
+      },
     ],
   });
   const differ = new SemanticDiffer();
@@ -41,18 +87,15 @@ describe('RenderPipelineSession pure state machine', () => {
     const s1 = s0.emitDot(subgraph, { theme: 'light', includeBadges: true }, diff.renameMap);
     expect(s1.phase).toBe('DotEmitted');
 
-    const s2 = s1.recordRawLayout(
-      '<svg xmlns="http://www.w3.org/2000/svg"><text>[+] B</text></svg>',
-      {
-        name: 'pr_delta',
-        bb: '0,0,200,100',
-        objects: [
-          { _gvid: 0, name: 'n_a', id: 'c1.sys.c3.a', pos: '50,50', width: '1', height: '0.5' },
-          { _gvid: 1, name: 'n_b', id: 'c1.sys.c3.b', pos: '150,50', width: '1', height: '0.5' },
-        ],
-        edges: [],
-      },
-    );
+    const s2 = s1.recordRawLayout('<svg xmlns="http://www.w3.org/2000/svg"><text>[+] B</text></svg>', {
+      name: 'pr_delta',
+      bb: '0,0,200,100',
+      objects: [
+        { _gvid: 0, name: 'n_a', id: 'c1.sys.c3.a', pos: '50,50', width: '1', height: '0.5' },
+        { _gvid: 1, name: 'n_b', id: 'c1.sys.c3.b', pos: '150,50', width: '1', height: '0.5' },
+      ],
+      edges: [],
+    });
     expect(s2.phase).toBe('LayoutComputed');
 
     const s3 = s2.sanitizeSvg(sanitizer);

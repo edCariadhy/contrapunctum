@@ -88,6 +88,10 @@ describe('AC-3: Headless WASM/CLI Diff SVG Export', () => {
     expect(res1.stdout).toContain('<svg');
     expect(res1.stdout).toContain('sys.api.gateway');
     expect(res1.stdout).toContain('sys.api.cache');
+    expect(res1.stdout).toContain('+ reads');
+    expect(res1.stdout).toContain('#047857');
+    expect(res1.stdout).toContain('#ecfdf5');
+    expect(res1.stdout).not.toContain('→');
     expect(res1.stdout).not.toContain('sys.api.svc20');
 
     const res2 = await runCli(repo, ['diff', 'base..head', '--format', 'svg']);

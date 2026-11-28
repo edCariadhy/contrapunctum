@@ -18,7 +18,10 @@ export class SvgDomainError extends Error {
 export class WasmLayoutError extends Error {
   readonly code = 'WASM_LAYOUT_ERROR' as const;
 
-  constructor(message: string, readonly causeError?: unknown) {
+  constructor(
+    message: string,
+    readonly causeError?: unknown,
+  ) {
     super(`WASM_LAYOUT_ERROR: ${message}`);
     this.name = 'WasmLayoutError';
   }

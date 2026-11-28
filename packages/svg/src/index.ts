@@ -12,6 +12,7 @@ export { SvgDomainError, WasmLayoutError } from './domain/errors.js';
 export {
   BoundingBox,
   type BundleBuildInput,
+  CanonicalLayoutBundleExporter,
   type GraphvizJson0Edge,
   type GraphvizJson0Object,
   LayoutBundleDocument,

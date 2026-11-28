@@ -19,6 +19,14 @@ const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
  * comment textareas or PAT inputs never advances, pauses, or exits a Guided Tour.
  */
 export class KeyboardDispatchSpec {
+  isEditableTarget(ctx: Pick<KeyboardDispatchContext, 'targetTagName' | 'isContentEditable'>): boolean {
+    return KeyboardDispatchSpec.isEditableTarget(ctx);
+  }
+
+  isSatisfiedBy(ctx: KeyboardDispatchContext): boolean {
+    return KeyboardDispatchSpec.isSatisfiedBy(ctx);
+  }
+
   static isEditableTarget(ctx: Pick<KeyboardDispatchContext, 'targetTagName' | 'isContentEditable'>): boolean {
     if (ctx.isContentEditable === true) {
       return true;
@@ -145,7 +153,17 @@ export class TourController {
     }
     const clamped = Math.min(this.steps.length - 1, this._stepIndex + 1);
     if (clamped === this._stepIndex) {
-      return this._playing ? new TourController(this.tourId, this.title, this.steps, clamped, false, this._active, this.prefersReducedMotion) : this;
+      return this._playing
+        ? new TourController(
+            this.tourId,
+            this.title,
+            this.steps,
+            clamped,
+            false,
+            this._active,
+            this.prefersReducedMotion,
+          )
+        : this;
     }
     return new TourController(
       this.tourId,
@@ -251,7 +269,15 @@ export class TourController {
     if (reduced === this.prefersReducedMotion) {
       return this;
     }
-    return new TourController(this.tourId, this.title, this.steps, this._stepIndex, this._playing, this._active, reduced);
+    return new TourController(
+      this.tourId,
+      this.title,
+      this.steps,
+      this._stepIndex,
+      this._playing,
+      this._active,
+      reduced,
+    );
   }
 
   handleKey(ctx: KeyboardDispatchContext): TourKeyOutcome {

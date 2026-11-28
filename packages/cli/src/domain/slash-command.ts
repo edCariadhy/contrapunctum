@@ -96,6 +96,9 @@ export class SlashCommandCommentCard {
         lines.push(`| ${row.status} | \`${row.fqn}\` | ${row.kind} | ${row.source} |`);
       }
     }
+    if (this.sanitizedSvg !== null) {
+      lines.push('', '<details>', '<summary>1-Hop PR Delta SVG</summary>', '', this.sanitizedSvg, '', '</details>');
+    }
     lines.push('', `[Open Interactive C1–C3 Studio](${this.studioUrl})`);
     return `${lines.join('\n')}\n`;
   }

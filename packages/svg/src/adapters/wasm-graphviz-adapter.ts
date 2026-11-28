@@ -1,5 +1,5 @@
 import type { GraphvizJson0, GraphvizLayoutEngine, SvgRenderOptions } from '@contrapunctum/core';
-import { Graphviz } from '@hpcc-js/wasm-graphviz';
+import { type Format, Graphviz } from '@hpcc-js/wasm-graphviz';
 import { WasmLayoutError } from '../domain/errors.js';
 import { SvgSanitizer } from '../domain/svg-sanitizer.js';
 
@@ -17,8 +17,13 @@ export interface ExtendedSvgRenderOptions extends SvgRenderOptions {
   readonly ariaLabel?: string;
 }
 
-function defaultLoader(): Promise<GraphvizLike> {
-  return Graphviz.load();
+async function defaultLoader(): Promise<GraphvizLike> {
+  const gv = await Graphviz.load();
+  return {
+    layout: (dotSource: string, outputFormat?: GraphvizLayoutFormat, layoutEngine?: GraphvizEngineName) =>
+      // `@hpcc-js/wasm-graphviz` supports `json0` at runtime even though its `Format` union omits it
+      gv.layout(dotSource, outputFormat as Format | undefined, layoutEngine),
+  };
 }
 
 /**
@@ -44,10 +49,7 @@ export class WasmGraphvizAdapter implements GraphvizLayoutEngine {
     if (this.instancePromise === null) {
       this.instancePromise = this.loader().catch((err: unknown) => {
         this.instancePromise = null;
-        throw new WasmLayoutError(
-          err instanceof Error ? err.message : 'Failed to initialize WASM Graphviz',
-          err,
-        );
+        throw new WasmLayoutError(err instanceof Error ? err.message : 'Failed to initialize WASM Graphviz', err);
       });
     }
     return this.instancePromise;
@@ -70,10 +72,7 @@ export class WasmGraphvizAdapter implements GraphvizLayoutEngine {
       try {
         return gv.layout(dot, 'svg', engine);
       } catch (err) {
-        throw new WasmLayoutError(
-          err instanceof Error ? err.message : 'Graphviz SVG layout failed',
-          err,
-        );
+        throw new WasmLayoutError(err instanceof Error ? err.message : 'Graphviz SVG layout failed', err);
       }
     });
     return this.sanitizer.sanitize(rawSvg, options, options.ariaLabel).toString();
@@ -84,10 +83,7 @@ export class WasmGraphvizAdapter implements GraphvizLayoutEngine {
       try {
         return gv.layout(dot, 'json0', 'dot');
       } catch (err) {
-        throw new WasmLayoutError(
-          err instanceof Error ? err.message : 'Graphviz json0 layout failed',
-          err,
-        );
+        throw new WasmLayoutError(err instanceof Error ? err.message : 'Graphviz json0 layout failed', err);
       }
     });
     try {

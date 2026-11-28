@@ -26,23 +26,23 @@
 - [`adapters/local-git-fs.ts`](../../../../packages/cli/src/adapters/local-git-fs.ts): `LocalGitFS` (read-only `git rev-parse`, `git ls-tree`, `git cat-file -p`).
 - [`adapters/local-http-server.ts`](../../../../packages/cli/src/adapters/local-http-server.ts): `NodeLocalSpaServer` (`127.0.0.1` loopback, `--port 0`, strict CSP header, path-traversal `400` guard, `closeAllConnections()`).
 - [`adapters/github-action-client.ts`](../../../../packages/cli/src/adapters/github-action-client.ts): `GitHubActionClient` & `GitHubInertBlobFS`.
-- [`adapters/c4-runtime.ts`](../../../../packages/cli/src/adapters/c4-runtime.ts): `NodeC4ModelCompiler` & `NodeSvgLayoutEngine`.
+- [`adapters/c4-runtime.ts`](../../../../packages/cli/src/adapters/c4-runtime.ts): `NodeC4ModelCompiler` & `NodeSvgLayoutEngine` (delegating to `@contrapunctum/svg` `WasmGraphvizAdapter` with `03b-design.md` Okabe-Ito diff tokens and non-color badges).
 - [`composition-root.ts`](../../../../packages/cli/src/composition-root.ts), [`bin.ts`](../../../../packages/cli/src/bin.ts), [`index.ts`](../../../../packages/cli/src/index.ts).
 
 ### Task `T6`: Hardened GitHub Actions Workflows
 - [`.github/workflows/contrapunctum-drift.yml`](../../../../.github/workflows/contrapunctum-drift.yml): `pull_request` workflow with `permissions: {}`, `contents: read`, `persist-credentials: false`, 40-char SHA-pinned `uses:`, zero `secrets.*`.
-- [`.github/workflows/contrapunctum-slash-commands.yml`](../../../../.github/workflows/contrapunctum-slash-commands.yml): `issue_comment` workflow with PR guard, `author_association` allowlist, `env:` variable passing, zero fork `pnpm install`.
+- [`.github/workflows/contrapunctum-slash-commands.yml`](../../../../.github/workflows/contrapunctum-slash-commands.yml): `issue_comment` workflow with PR guard, `author_association` allowlist, Node 22 SHA-pinned setup, `env:` variable passing, zero fork `pnpm install`, and pinned CLI release invocation.
 
 ### Task `T7`: Verification & Oracle Results
-- `pnpm exec biome check --write packages/cli tests/cli` -> **0 errors** (32 files checked).
-- `pnpm --filter @contrapunctum/cli run build` -> **0 errors** (`packages/cli/dist/bin.js` emitted).
-- `pnpm --filter @contrapunctum/cli run typecheck` -> **0 errors**.
-- `pnpm exec vitest run tests/cli tests/architecture-boundaries.test.ts` -> **8 test files passed, 34 tests passed**:
+- `pnpm exec biome check packages/cli tests/cli tests/architecture-boundaries.test.ts` -> **0 errors** (34 files checked).
+- `pnpm --filter @contrapunctum/cli run build` -> **0 errors** (`packages/cli/dist/bin.js` bundled via `esbuild`).
+- `pnpm --filter @contrapunctum/cli run typecheck` -> **0 errors** (and 0 CLI errors in root `tsc --noEmit`).
+- `pnpm exec vitest run --no-file-parallelism --pool=forks --poolOptions.forks.singleFork tests/cli tests/architecture-boundaries.test.ts` -> **8 test files passed, 37 tests passed**:
   - `tests/cli/domain-value-objects.test.ts` (10 passed)
   - `tests/cli/reducers-and-specs.test.ts` (9 passed)
   - `tests/cli/command-handlers.test.ts` (4 passed)
   - `tests/cli/check-drift.test.ts` (3 passed — `AC-2`, `<200ms`, `M2.1`, `M2.2`, `M2.3`)
-  - `tests/cli/diff-cli.test.ts` (1 passed — `AC-3` CLI, `<300ms`, SHA-256 determinism, `M3.3`)
-  - `tests/cli/github-actions-security.test.ts` (2 passed — `AC-11`, `M11.1`, `M11.2`, `FIX-AC11-EVENTS`)
+  - `tests/cli/diff-cli.test.ts` (1 passed — `AC-3` CLI, WASM Graphviz + Okabe-Ito tokens/badges, `<300ms`, SHA-256 determinism, `M3.3`)
+  - `tests/cli/github-actions-security.test.ts` (3 passed — `AC-11`, `M11.1`, `M11.2`, `FIX-AC11-EVENTS`, `/c4 diff` SVG card)
   - `tests/cli/view-server.test.ts` (1 passed — `AC-12`, `FIX-AC12-GIT`, zero working-tree mutation, `SIGTERM` exit `0`)
-  - `tests/architecture-boundaries.test.ts` (4 passed)
+  - `tests/architecture-boundaries.test.ts` (6 passed — `packages/core` & `packages/cli` domain purity + ISP `<= 4` methods)

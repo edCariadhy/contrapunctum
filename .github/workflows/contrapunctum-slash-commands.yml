@@ -20,6 +20,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca86424b579af6f5d61021d0e0
+        with:
+          node-version: '22'
       - name: Execute allowlisted C4 slash command
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -31,4 +34,4 @@ jobs:
           PR_NUMBER: ${{ github.event.issue.number }}
           STUDIO_BASE_URL: https://contrapunctum.dev
         run: |
-          node packages/cli/dist/bin.js action slash-command
+          npx --yes --package @contrapunctum/cli@0.1.0 contrapunctum action slash-command

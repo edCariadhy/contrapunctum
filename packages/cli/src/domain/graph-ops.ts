@@ -61,16 +61,38 @@ export function evaluateTwoWayDrift(
     const sources = el.metadata.source ?? [];
     for (const src of sources) {
       const cleanSrc = src.replace(/\\/g, '/').replace(/^\.\//, '');
-      mappedSources.add(cleanSrc);
-      if (!fileSet.has(cleanSrc)) {
-        diagnostics.push({
-          code: 'DANGLING_SOURCE',
-          severity: 'error',
-          file: el.sourceRange.file,
-          line: el.sourceRange.startLine,
-          message: `Element ${el.fqn} references missing source path '${cleanSrc}'`,
-          fqn: el.fqn,
-        });
+      const isGlob = cleanSrc.includes('*') || cleanSrc.includes('?');
+      if (isGlob) {
+        const re = globToRegExp(cleanSrc);
+        let matchedAny = false;
+        for (const f of fileSet) {
+          if (re.test(f)) {
+            mappedSources.add(f);
+            matchedAny = true;
+          }
+        }
+        if (!matchedAny) {
+          diagnostics.push({
+            code: 'DANGLING_SOURCE',
+            severity: 'error',
+            file: el.sourceRange.file,
+            line: el.sourceRange.startLine,
+            message: `Element ${el.fqn} references missing source glob '${cleanSrc}'`,
+            fqn: el.fqn,
+          });
+        }
+      } else {
+        mappedSources.add(cleanSrc);
+        if (!fileSet.has(cleanSrc)) {
+          diagnostics.push({
+            code: 'DANGLING_SOURCE',
+            severity: 'error',
+            file: el.sourceRange.file,
+            line: el.sourceRange.startLine,
+            message: `Element ${el.fqn} references missing source path '${cleanSrc}'`,
+            fqn: el.fqn,
+          });
+        }
       }
     }
   }
@@ -320,6 +342,71 @@ export function extractBlastRadius(diff: SemanticDiffResult, head: ArchSnapshotD
   };
 }
 
+interface OkabeItoNodeStyle {
+  readonly glyph: string;
+  readonly stroke: string;
+  readonly fill: string;
+  readonly text: string;
+  readonly styleAttr: string;
+}
+
+function nodeDiffStyle(status: string, theme: 'light' | 'dark'): OkabeItoNodeStyle {
+  const dark = theme === 'dark';
+  switch (status) {
+    case 'added':
+      return {
+        glyph: '+ ',
+        stroke: dark ? '#34d399' : '#047857',
+        fill: dark ? '#064e3b' : '#ecfdf5',
+        text: dark ? '#ecfdf5' : '#065f46',
+        styleAttr: 'filled',
+      };
+    case 'removed':
+      return {
+        glyph: '- ',
+        stroke: dark ? '#fb7185' : '#be123c',
+        fill: dark ? '#4c0519' : '#fff1f2',
+        text: dark ? '#ffe4e6' : '#9f1239',
+        styleAttr: 'filled,dashed',
+      };
+    case 'modified':
+      return {
+        glyph: '~ ',
+        stroke: dark ? '#fbbf24' : '#b45309',
+        fill: dark ? '#451a03' : '#fffbeb',
+        text: dark ? '#fef3c7' : '#78350f',
+        styleAttr: 'filled,bold',
+      };
+    case 'renamed':
+      return {
+        glyph: '→ ',
+        stroke: dark ? '#2dd4bf' : '#0f766e',
+        fill: dark ? '#042f2e' : '#f0fdfa',
+        text: dark ? '#ccfbf1' : '#115e59',
+        styleAttr: 'filled',
+      };
+    default:
+      return {
+        glyph: '',
+        stroke: dark ? '#6e7681' : '#64748b',
+        fill: dark ? '#21262d' : '#f1f5f9',
+        text: dark ? '#c9d1d9' : '#334155',
+        styleAttr: 'filled',
+      };
+  }
+}
+
+function edgeDiffStyle(status: string, theme: 'light' | 'dark'): { glyph: string; color: string; style: string } {
+  const dark = theme === 'dark';
+  if (status === 'added') {
+    return { glyph: '+ ', color: dark ? '#34d399' : '#047857', style: 'solid' };
+  }
+  if (status === 'removed') {
+    return { glyph: '- ', color: dark ? '#fb7185' : '#be123c', style: 'dashed' };
+  }
+  return { glyph: '', color: dark ? '#6e7681' : '#64748b', style: 'solid' };
+}
+
 export function toCanonicalDot(
   diff: SemanticDiffResult,
   blastRadius: BlastRadiusSubgraph,
@@ -353,15 +440,28 @@ export function toCanonicalDot(
     }
   }
 
-  const lines: string[] = [`digraph "contrapunctum_${theme}" {`];
+  const canvasBg = theme === 'dark' ? '#0d1117' : '#f8fafc';
+  const lines: string[] = [
+    `digraph "contrapunctum_${theme}" {`,
+    `  bgcolor="${canvasBg}";`,
+    '  node [shape=box, fontname="sans-serif"];',
+    '  edge [fontname="sans-serif"];',
+  ];
   for (const fqn of [...nodes.keys()].sort()) {
     const n = nodes.get(fqn);
     if (n) {
-      lines.push(`  "${n.fqn}" [label="${n.label}" status="${n.status}"];`);
+      const s = nodeDiffStyle(n.status, theme);
+      lines.push(
+        `  "${n.fqn}" [label="${s.glyph}${n.fqn}", style="${s.styleAttr}", color="${s.stroke}", fillcolor="${s.fill}", fontcolor="${s.text}"];`,
+      );
     }
   }
   for (const r of blastRadius.inducedRelations) {
-    lines.push(`  "${r.source}" -> "${r.target}" [label="${r.title}" status="${r.status}"];`);
+    const es = edgeDiffStyle(r.status, theme);
+    const lbl = r.title ? `${es.glyph}${r.title}` : es.glyph.trim();
+    lines.push(
+      `  "${r.source}" -> "${r.target}" [label="${lbl}", color="${es.color}", fontcolor="${es.color}", style="${es.style}"];`,
+    );
   }
   lines.push('}');
   return lines.join('\n');

@@ -5,12 +5,7 @@ import type {
   SemanticDiffResult,
   SvgRenderOptions,
 } from '@contrapunctum/core';
-import type {
-  EnrichedLayoutBundleV1,
-  LayoutEdgePath,
-  LayoutNodeBox,
-  NormalizedLayoutView,
-} from './layout-bundle.js';
+import type { EnrichedLayoutBundleV1, LayoutEdgePath, LayoutNodeBox, NormalizedLayoutView } from './layout-bundle.js';
 import type { SanitizerViolation } from './specifications.js';
 import type { ThemeMode, VisualDiffStatus } from './theme-palette.js';
 

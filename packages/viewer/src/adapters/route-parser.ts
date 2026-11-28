@@ -17,10 +17,7 @@ function isSafeRef(ref: string | undefined): ref is string {
  * - /gh/:owner/:repo/compare/:base...:head
  * - /local/:base...:head
  */
-export function parseStudioRoute(
-  pathname: string,
-  apiBaseUrl = 'http://127.0.0.1:4173',
-): StudioRouteTarget | null {
+export function parseStudioRoute(pathname: string, apiBaseUrl = 'http://127.0.0.1:4173'): StudioRouteTarget | null {
   const cleanPath = pathname.split('?')[0]?.split('#')[0] ?? '';
   const segments = cleanPath.split('/').filter((s) => s.length > 0);
 

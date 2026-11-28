@@ -1,5 +1,6 @@
 import type { GraphvizJson0, LayoutBundleV1 } from '@contrapunctum/core';
 import { SvgDomainError } from './errors.js';
+import type { LayoutBundleExporter } from './ports.js';
 import type { ThemeMode, VisualDiffStatus } from './theme-palette.js';
 
 const PT_TO_PX = 96 / 72;
@@ -24,6 +25,7 @@ export interface GraphvizJson0Object {
   readonly bb?: string;
   readonly nodes?: readonly number[];
   readonly subgraphs?: readonly number[];
+  readonly [key: string]: unknown;
 }
 
 export interface GraphvizJson0Edge {
@@ -32,6 +34,7 @@ export interface GraphvizJson0Edge {
   readonly head: number;
   readonly id?: string;
   readonly pos?: string;
+  readonly [key: string]: unknown;
 }
 
 export interface LayoutNodeBox {
@@ -135,7 +138,10 @@ export class BoundingBox {
     const wIn = Number(widthInches);
     const hIn = Number(heightInches);
     if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(wIn) || !Number.isFinite(hIn)) {
-      throw new SvgDomainError('INVALID_JSON0_BB', `Invalid node geometry pos="${pos}" w="${widthInches}" h="${heightInches}"`);
+      throw new SvgDomainError(
+        'INVALID_JSON0_BB',
+        `Invalid node geometry pos="${pos}" w="${widthInches}" h="${heightInches}"`,
+      );
     }
     const width = round2(wIn * IN_TO_PX);
     const height = round2(hIn * IN_TO_PX);
@@ -144,9 +150,12 @@ export class BoundingBox {
     return { x, y, width, height };
   }
 
-  clusterToScreenBox(
-    clusterBb: string,
-  ): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } {
+  clusterToScreenBox(clusterBb: string): {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  } {
     const inner = BoundingBox.parseGraphvizBB(clusterBb);
     return {
       x: round2((inner.llx - this.llx) * PT_TO_PX),
@@ -157,7 +166,10 @@ export class BoundingBox {
   }
 
   splineToScreenPoints(pos: string): readonly { readonly x: number; readonly y: number }[] {
-    const tokens = pos.trim().split(/\s+/).filter((t) => t.length > 0);
+    const tokens = pos
+      .trim()
+      .split(/\s+/)
+      .filter((t) => t.length > 0);
     const points: { readonly x: number; readonly y: number }[] = [];
     let endPoint: { readonly x: number; readonly y: number } | null = null;
     for (const token of tokens) {
@@ -196,7 +208,7 @@ function asJson0Objects(raw: readonly Record<string, unknown>[] | undefined): re
     return [];
   }
   return raw.filter((item): item is GraphvizJson0Object & Record<string, unknown> => {
-    return typeof item['_gvid'] === 'number' && typeof item['name'] === 'string';
+    return typeof item._gvid === 'number' && typeof item.name === 'string';
   });
 }
 
@@ -205,11 +217,7 @@ function asJson0Edges(raw: readonly Record<string, unknown>[] | undefined): read
     return [];
   }
   return raw.filter((item): item is GraphvizJson0Edge & Record<string, unknown> => {
-    return (
-      typeof item['_gvid'] === 'number' &&
-      typeof item['tail'] === 'number' &&
-      typeof item['head'] === 'number'
-    );
+    return typeof item._gvid === 'number' && typeof item.tail === 'number' && typeof item.head === 'number';
   });
 }
 
@@ -354,5 +362,15 @@ export class LayoutBundleDocument {
 
   serialize(): string {
     return JSON.stringify(canonicalizeJson(this.bundle), null, 2);
+  }
+}
+
+export class CanonicalLayoutBundleExporter implements LayoutBundleExporter {
+  buildBundle(input: BundleBuildInput): EnrichedLayoutBundleV1 {
+    return LayoutBundleDocument.fromGraphvizJson0(input).toBundle();
+  }
+
+  serializeBundle(bundle: EnrichedLayoutBundleV1): string {
+    return JSON.stringify(canonicalizeJson(bundle), null, 2);
   }
 }

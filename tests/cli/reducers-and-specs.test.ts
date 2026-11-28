@@ -20,7 +20,9 @@ describe('T3 Pure Reducers & Security Specifications', () => {
       const s1 = s0.parseArgv(['check', '--json', '--ref', 'HEAD']);
       expect(s1.state).toBe('PARSED');
       expect(s1.command?.kind).toBe('check');
-      expect(s1.command?.json).toBe(true);
+      if (s1.command?.kind === 'check') {
+        expect(s1.command.json).toBe(true);
+      }
 
       const s2 = s1.attachConfig(null);
       expect(s2.state).toBe('CONFIG_LOADED');

@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BoundingBox,
-  LayoutBundleDocument,
-} from '../../packages/svg/src/domain/layout-bundle.js';
+import { BoundingBox, LayoutBundleDocument } from '../../packages/svg/src/domain/layout-bundle.js';
 
 describe('BoundingBox & LayoutBundleDocument', () => {
   it('parses valid Graphviz bb strings and rejects malformed/non-positive bounds', () => {
@@ -69,9 +66,7 @@ describe('BoundingBox & LayoutBundleDocument', () => {
         ['c1.sys.c2.api.c3.gateway', 'c1.sys.c2.api'],
         ['c1.sys.c2.api.c3.cache', 'c1.sys.c2.api'],
       ]),
-      edgeStatuses: new Map([
-        ['edge:c1.sys.c2.api.c3.gateway->c1.sys.c2.api.c3.cache', 'added'],
-      ]),
+      edgeStatuses: new Map([['edge:c1.sys.c2.api.c3.gateway->c1.sys.c2.api.c3.cache', 'added']]),
     });
 
     const bundle = doc.toBundle();
@@ -84,10 +79,7 @@ describe('BoundingBox & LayoutBundleDocument', () => {
     expect(view?.bounds).toEqual({ width: 400, height: 266.67 });
 
     // Sorted canonically by fqn: cache < gateway
-    expect(view?.nodes.map((n) => n.fqn)).toEqual([
-      'c1.sys.c2.api.c3.cache',
-      'c1.sys.c2.api.c3.gateway',
-    ]);
+    expect(view?.nodes.map((n) => n.fqn)).toEqual(['c1.sys.c2.api.c3.cache', 'c1.sys.c2.api.c3.gateway']);
 
     // gateway: cx=75 -> 75*(96/72)=100, w=1.5*96=144 -> x=100-72=28
     // cy=150 -> (200-150)*(96/72)=66.67, h=0.5*96=48 -> y=66.67-24=42.67

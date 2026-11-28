@@ -1,12 +1,6 @@
 export type ThemeMode = 'light' | 'dark';
 
-export type VisualDiffStatus =
-  | 'added'
-  | 'removed'
-  | 'modified'
-  | 'renamed'
-  | 'neighbor'
-  | 'unchanged';
+export type VisualDiffStatus = 'added' | 'removed' | 'modified' | 'renamed' | 'neighbor' | 'unchanged';
 
 export type DiffStrokeStyle = 'solid' | 'dashed' | 'double';
 
@@ -385,22 +379,22 @@ export class ThemePalette {
     const l = LIGHT_PALETTE_INIT;
     const d = DARK_PALETTE_INIT;
     return [
-      `:root, [data-theme="light"] {`,
+      ':root, [data-theme="light"] {',
       `  --cp-bg-canvas: ${l.bgCanvas};`,
       `  --cp-bg-surface: ${l.bgSurface};`,
       `  --cp-border-default: ${l.borderDefault};`,
       `  --cp-text-primary: ${l.textPrimary};`,
       `  --cp-text-secondary: ${l.textSecondary};`,
-      `}`,
-      `@media (prefers-color-scheme: dark) {`,
-      `  :root:not([data-theme="light"]) {`,
+      '}',
+      '@media (prefers-color-scheme: dark) {',
+      '  :root:not([data-theme="light"]) {',
       `    --cp-bg-canvas: ${d.bgCanvas};`,
       `    --cp-bg-surface: ${d.bgSurface};`,
       `    --cp-border-default: ${d.borderDefault};`,
       `    --cp-text-primary: ${d.textPrimary};`,
       `    --cp-text-secondary: ${d.textSecondary};`,
-      `  }`,
-      `}`,
+      '  }',
+      '}',
     ].join('\n');
   }
 }

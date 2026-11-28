@@ -1,9 +1,4 @@
-import type {
-  ArchSnapshot,
-  BlastRadiusSubgraph,
-  SemanticDiffResult,
-  SvgRenderOptions,
-} from '@contrapunctum/core';
+import type { ArchSnapshot, BlastRadiusSubgraph, SemanticDiffResult, SvgRenderOptions } from '@contrapunctum/core';
 import type { BundleBuildInput, EnrichedLayoutBundleV1 } from './layout-bundle.js';
 import type { SanitizerViolation } from './specifications.js';
 import type { SanitizedSvg } from './svg-sanitizer.js';
@@ -20,11 +15,7 @@ export interface CanonicalDotDocument {
 
 export interface DotSerializer {
   serializeDelta(subgraph: BlastRadiusSubgraph, options: SvgRenderOptions): CanonicalDotDocument;
-  serializeFullView(
-    snapshot: ArchSnapshot,
-    diff: SemanticDiffResult,
-    options: SvgRenderOptions,
-  ): CanonicalDotDocument;
+  serializeFullView(snapshot: ArchSnapshot, diff: SemanticDiffResult, options: SvgRenderOptions): CanonicalDotDocument;
 }
 
 export interface SvgSanitizerPort {

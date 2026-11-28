@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ArchSnapshot, BlastRadiusExtractor, SemanticDiffer } from '../../packages/core/src/index.js';
@@ -19,14 +19,78 @@ function sha256(content: string): string {
 
 function buildFixAc3_30Node(reversed = false) {
   const elements = [
-    { fqn: 'c1.sys', kind: 'system', title: 'Contrapunctum', parentFqn: null, tags: [], metadata: {}, sourceRange: { file: 'arch/model.c4', startLine: 1, endLine: 60 } },
-    { fqn: 'c1.sys.c2.edge', kind: 'container', title: 'Edge Tier', parentFqn: 'c1.sys', tags: [], metadata: {}, sourceRange: { file: 'arch/model.c4', startLine: 2, endLine: 25 } },
-    { fqn: 'c1.sys.c2.data', kind: 'container', title: 'Data Tier', parentFqn: 'c1.sys', tags: [], metadata: {}, sourceRange: { file: 'arch/model.c4', startLine: 26, endLine: 55 } },
-    { fqn: 'c1.sys.c2.edge.c3.gateway', kind: 'component', title: 'Gateway', parentFqn: 'c1.sys.c2.edge', tags: [], metadata: { source: ['src/gateway.ts'] }, sourceRange: { file: 'arch/model.c4', startLine: 3, endLine: 5 } },
-    { fqn: 'c1.sys.c2.edge.c3.waf', kind: 'component', title: 'WAF', parentFqn: 'c1.sys.c2.edge', tags: [], metadata: { source: ['src/waf.ts'] }, sourceRange: { file: 'arch/model.c4', startLine: 6, endLine: 8 } },
-    { fqn: 'c1.sys.c2.data.c3.cache', kind: 'component', title: 'Cache', parentFqn: 'c1.sys.c2.data', tags: [], metadata: { source: ['src/cache.ts'] }, sourceRange: { file: 'arch/model.c4', startLine: 27, endLine: 29 } },
-    { fqn: 'c1.sys.c2.data.c3.postgres', kind: 'component', title: 'Postgres', parentFqn: 'c1.sys.c2.data', tags: [], metadata: { source: ['src/pg.ts'] }, sourceRange: { file: 'arch/model.c4', startLine: 30, endLine: 32 } },
-    { fqn: 'c1.sys.c2.data.c3.coldstore', kind: 'component', title: 'Cold Store', parentFqn: 'c1.sys.c2.data', tags: [], metadata: { source: ['src/cold.ts'] }, sourceRange: { file: 'arch/model.c4', startLine: 33, endLine: 35 } },
+    {
+      fqn: 'c1.sys',
+      kind: 'system',
+      title: 'Contrapunctum',
+      parentFqn: null,
+      tags: [],
+      metadata: {},
+      sourceRange: { file: 'arch/model.c4', startLine: 1, endLine: 60 },
+    },
+    {
+      fqn: 'c1.sys.c2.edge',
+      kind: 'container',
+      title: 'Edge Tier',
+      parentFqn: 'c1.sys',
+      tags: [],
+      metadata: {},
+      sourceRange: { file: 'arch/model.c4', startLine: 2, endLine: 25 },
+    },
+    {
+      fqn: 'c1.sys.c2.data',
+      kind: 'container',
+      title: 'Data Tier',
+      parentFqn: 'c1.sys',
+      tags: [],
+      metadata: {},
+      sourceRange: { file: 'arch/model.c4', startLine: 26, endLine: 55 },
+    },
+    {
+      fqn: 'c1.sys.c2.edge.c3.gateway',
+      kind: 'component',
+      title: 'Gateway',
+      parentFqn: 'c1.sys.c2.edge',
+      tags: [],
+      metadata: { source: ['src/gateway.ts'] },
+      sourceRange: { file: 'arch/model.c4', startLine: 3, endLine: 5 },
+    },
+    {
+      fqn: 'c1.sys.c2.edge.c3.waf',
+      kind: 'component',
+      title: 'WAF',
+      parentFqn: 'c1.sys.c2.edge',
+      tags: [],
+      metadata: { source: ['src/waf.ts'] },
+      sourceRange: { file: 'arch/model.c4', startLine: 6, endLine: 8 },
+    },
+    {
+      fqn: 'c1.sys.c2.data.c3.cache',
+      kind: 'component',
+      title: 'Cache',
+      parentFqn: 'c1.sys.c2.data',
+      tags: [],
+      metadata: { source: ['src/cache.ts'] },
+      sourceRange: { file: 'arch/model.c4', startLine: 27, endLine: 29 },
+    },
+    {
+      fqn: 'c1.sys.c2.data.c3.postgres',
+      kind: 'component',
+      title: 'Postgres',
+      parentFqn: 'c1.sys.c2.data',
+      tags: [],
+      metadata: { source: ['src/pg.ts'] },
+      sourceRange: { file: 'arch/model.c4', startLine: 30, endLine: 32 },
+    },
+    {
+      fqn: 'c1.sys.c2.data.c3.coldstore',
+      kind: 'component',
+      title: 'Cold Store',
+      parentFqn: 'c1.sys.c2.data',
+      tags: [],
+      metadata: { source: ['src/cold.ts'] },
+      sourceRange: { file: 'arch/model.c4', startLine: 33, endLine: 35 },
+    },
   ];
 
   for (let i = 1; i <= 22; i++) {
@@ -42,14 +106,38 @@ function buildFixAc3_30Node(reversed = false) {
   }
 
   const baseRelations = [
-    { source: 'c1.sys.c2.edge.c3.waf', target: 'c1.sys.c2.edge.c3.gateway', kind: 'forwards', title: 'routes', sourceRange: { file: 'arch/model.c4', startLine: 58, endLine: 58 } },
-    { source: 'c1.sys.c2.data.c3.cache', target: 'c1.sys.c2.data.c3.postgres', kind: 'falls_back', title: 'queries', sourceRange: { file: 'arch/model.c4', startLine: 59, endLine: 59 } },
-    { source: 'c1.sys.c2.data.c3.postgres', target: 'c1.sys.c2.data.c3.coldstore', kind: 'archives', title: 'wal', sourceRange: { file: 'arch/model.c4', startLine: 60, endLine: 60 } },
+    {
+      source: 'c1.sys.c2.edge.c3.waf',
+      target: 'c1.sys.c2.edge.c3.gateway',
+      kind: 'forwards',
+      title: 'routes',
+      sourceRange: { file: 'arch/model.c4', startLine: 58, endLine: 58 },
+    },
+    {
+      source: 'c1.sys.c2.data.c3.cache',
+      target: 'c1.sys.c2.data.c3.postgres',
+      kind: 'falls_back',
+      title: 'queries',
+      sourceRange: { file: 'arch/model.c4', startLine: 59, endLine: 59 },
+    },
+    {
+      source: 'c1.sys.c2.data.c3.postgres',
+      target: 'c1.sys.c2.data.c3.coldstore',
+      kind: 'archives',
+      title: 'wal',
+      sourceRange: { file: 'arch/model.c4', startLine: 60, endLine: 60 },
+    },
   ];
 
   const headRelations = [
     ...baseRelations,
-    { source: 'c1.sys.c2.edge.c3.gateway', target: 'c1.sys.c2.data.c3.cache', kind: 'reads', title: 'reads', sourceRange: { file: 'arch/model.c4', startLine: 61, endLine: 61 } },
+    {
+      source: 'c1.sys.c2.edge.c3.gateway',
+      target: 'c1.sys.c2.data.c3.cache',
+      kind: 'reads',
+      title: 'reads',
+      sourceRange: { file: 'arch/model.c4', startLine: 61, endLine: 61 },
+    },
   ];
 
   const base = ArchSnapshot.create({
@@ -176,9 +264,9 @@ describe('AC-3 & AC-10 End-to-End WASM SVG Layout Suite', () => {
     expect(res.sanitizedSvg).toContain('<svg');
     expect(res.sanitizedSvg).toContain('No architectural delta between refs');
     expect(secSpec.isSatisfiedBy(res.sanitizedSvg)).toBe(true);
-    expect(
-      new VisualAccessibilitySpecification({ requireDiffBadge: false }).isSatisfiedBy(res.sanitizedSvg),
-    ).toBe(true);
+    expect(new VisualAccessibilitySpecification({ requireDiffBadge: false }).isSatisfiedBy(res.sanitizedSvg)).toBe(
+      true,
+    );
   });
 
   it('AC-10 & M10.1 strips all 4 FIX-AC10-XSS payloads injected into .c4 titles', async () => {
@@ -267,7 +355,7 @@ describe('AC-3 & AC-10 End-to-End WASM SVG Layout Suite', () => {
     expect(files.length).toBeGreaterThan(0);
 
     const forbidden =
-      /(@hpcc-js\/|node:|window\.|document\.|DOMParser|\bfetch\s*\(|console\.(log|warn|error))/;
+      /(from\s+['"](?:node:|@hpcc-js\/)|require\s*\(['"]node:|(?<!\.)\b(?:window|document)\s*\.|\b(?:DOMParser|localStorage|sessionStorage)\b|(?<!\.)\bfetch\s*\(|console\.(?:log|warn|error))/;
     for (const file of files) {
       const content = readFileSync(join(domainDir, file), 'utf8');
       expect(content, `Purity violation in ${file}`).not.toMatch(forbidden);

@@ -1,3 +1,4 @@
+import { WasmGraphvizAdapter } from '@contrapunctum/svg';
 import type {
   ArchElementData,
   ArchRelationData,
@@ -10,15 +11,6 @@ import type {
   SvgRenderOptions,
   VirtualFile,
 } from '../domain/contracts.js';
-
-function escapeXml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 export class NodeC4ModelCompiler implements ModelCompiler {
   async compile(ref: ResolvedRef, files: readonly VirtualFile[]): Promise<CompileResult> {
@@ -153,63 +145,13 @@ export class NodeC4ModelCompiler implements ModelCompiler {
 }
 
 export class NodeSvgLayoutEngine implements GraphvizLayoutEngine {
+  private readonly wasm = new WasmGraphvizAdapter();
+
   async layoutSvg(dot: string, options: SvgRenderOptions): Promise<string> {
-    const json0 = await this.layoutJson(dot);
-    const bg = options.theme === 'dark' ? '#0f172a' : '#ffffff';
-    const fg = options.theme === 'dark' ? '#f8fafc' : '#0f172a';
-    const boxFill = options.theme === 'dark' ? '#1e293b' : '#f1f5f9';
-    const stroke = '#0072B2';
-
-    const objs = json0.objects ?? [];
-    const height = Math.max(120, objs.length * 60 + 40);
-    const nodesSvg = objs
-      .map((obj, idx) => {
-        const name = String(obj.name ?? `node_${idx}`);
-        const status = String(obj.status ?? 'unchanged');
-        const badge = status === 'added' ? '+' : status === 'removed' ? '-' : status === 'modified' ? '~' : '→';
-        const y = 20 + idx * 56;
-        return `<g data-fqn="${escapeXml(name)}"><rect x="20" y="${y}" width="320" height="40" rx="6" fill="${boxFill}" stroke="${stroke}" stroke-width="2"/><text x="32" y="${y + 25}" fill="${fg}" font-family="sans-serif" font-size="13">${badge} ${escapeXml(name)}</text></g>`;
-      })
-      .join('');
-
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${height}" width="360" height="${height}"><rect width="100%" height="100%" fill="${bg}"/>${nodesSvg}</svg>`;
+    return this.wasm.layoutSvg(dot, options);
   }
 
   async layoutJson(dot: string): Promise<GraphvizJson0> {
-    const objects: Array<Record<string, unknown>> = [];
-    const edges: Array<Record<string, unknown>> = [];
-    let gvid = 0;
-
-    for (const line of dot.split(/\r?\n/)) {
-      const nodeMatch = /^\s*"([^"]+)"\s+\[label="([^"]*)"\s+status="([^"]*)"\];/.exec(line);
-      if (nodeMatch?.[1]) {
-        const y = 40 + gvid * 56;
-        objects.push({
-          _gvid: gvid,
-          name: nodeMatch[1],
-          label: nodeMatch[2] ?? nodeMatch[1],
-          status: nodeMatch[3] ?? 'unchanged',
-          pos: `180,${y}`,
-        });
-        gvid += 1;
-        continue;
-      }
-      const edgeMatch = /^\s*"([^"]+)"\s*->\s*"([^"]+)"\s+\[label="([^"]*)"\s+status="([^"]*)"\];/.exec(line);
-      if (edgeMatch?.[1] && edgeMatch[2]) {
-        edges.push({
-          source: edgeMatch[1],
-          target: edgeMatch[2],
-          label: edgeMatch[3] ?? '',
-          status: edgeMatch[4] ?? 'added',
-        });
-      }
-    }
-
-    return {
-      name: 'contrapunctum_delta',
-      bb: `0,0,360,${Math.max(120, objects.length * 60 + 40)}`,
-      objects,
-      edges,
-    };
+    return this.wasm.layoutJson(dot);
   }
 }

@@ -31,7 +31,8 @@ const FORBIDDEN_TAG_NAMES = [
 
 const FORBIDDEN_TAG_PATTERN = new RegExp(`<\\s*(?:${FORBIDDEN_TAG_NAMES.join('|')})\\b[^>]*>`, 'i');
 const EVENT_HANDLER_PATTERN = /\s+on[a-z0-9_-]*(?:\s*=|(?=[\s/>]))/i;
-const URI_ATTR_PATTERN = /\b(?:xlink:)?(?:href|src|action|formaction|poster|data|codebase)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
+const URI_ATTR_PATTERN =
+  /\b(?:xlink:)?(?:href|src|action|formaction|poster|data|codebase)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
 const CSS_URL_PATTERN = /url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi;
 const STYLE_BLOCK_PATTERN = /<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi;
 
@@ -87,11 +88,7 @@ export function decodeUriObfuscations(raw: string): string {
 
 export function isUnsafeUriValue(raw: string): boolean {
   const normalized = decodeUriObfuscations(raw);
-  return (
-    normalized.startsWith('javascript:') ||
-    normalized.startsWith('vbscript:') ||
-    normalized.startsWith('data:')
-  );
+  return normalized.startsWith('javascript:') || normalized.startsWith('vbscript:') || normalized.startsWith('data:');
 }
 
 /**
@@ -145,7 +142,11 @@ export class SvgSecuritySpecification implements Specification<string> {
       }
     }
 
-    if (/\bstyle\s*=\s*(?:"[^"]*(?:expression\s*\(|-moz-binding|@import)[^"]*"|'[^']*(?:expression\s*\(|-moz-binding|@import)[^']*')/i.test(svg)) {
+    if (
+      /\bstyle\s*=\s*(?:"[^"]*(?:expression\s*\(|-moz-binding|@import)[^"]*"|'[^']*(?:expression\s*\(|-moz-binding|@import)[^']*')/i.test(
+        svg,
+      )
+    ) {
       violations.push({ rule: 'UNSAFE_STYLE', snippet: 'inline style expression/@import' });
     }
 

@@ -109,4 +109,21 @@ describe('TypeScript pure domain import boundaries', () => {
     expect(findCorePurityViolations(`const res = await fetch('https://example.com');`)).toHaveLength(1);
     expect(findCorePurityViolations(`window.localStorage.getItem('pat');`)).toHaveLength(1);
   });
+
+  it('packages/cli/src/domain/** imports zero node:*, DOM, fetch, or adapter packages (AGENTS Rule 2)', () => {
+    const cliDomainFiles = collectTsFiles(join('packages', 'cli', 'src', 'domain'));
+    expect(cliDomainFiles.length).toBeGreaterThan(0);
+
+    for (const file of cliDomainFiles) {
+      const content = readFileSync(file, 'utf8');
+      const violations = findCorePurityViolations(content);
+      expect(violations, `CLI domain purity violation in ${file}`).toEqual([]);
+    }
+  });
+
+  it('packages/cli/src/domain/ports.ts declares <= 4 methods on every exported interface (AGENTS Rule 3)', () => {
+    const portsPath = join('packages', 'cli', 'src', 'domain', 'ports.ts');
+    const content = readFileSync(portsPath, 'utf8');
+    expect(findPortIspViolations(content, 4)).toEqual([]);
+  });
 });

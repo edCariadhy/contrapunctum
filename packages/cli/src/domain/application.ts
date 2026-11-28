@@ -37,8 +37,9 @@ export class CliApplication {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.deps.output.writeStderr(`${msg}\n`);
-      return CliExecutionSession.idle().parseArgv(argv).attachConfig('{').exitCode;
+      const failed = session.failUsageOrEnv(`${msg}\n`);
+      this.deps.output.writeStderr(failed.stderr);
+      return failed.exitCode;
     }
 
     session = session.attachConfig(rawConfig);

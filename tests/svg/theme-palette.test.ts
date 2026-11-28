@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DiffVisualStyle,
-  ThemePalette,
-} from '../../packages/svg/src/domain/theme-palette.js';
+import { DiffVisualStyle, ThemePalette } from '../../packages/svg/src/domain/theme-palette.js';
 
 describe('ThemePalette & DiffVisualStyle', () => {
   it('mirrors 03b-design.md light and dark tokens hex-for-hex', () => {

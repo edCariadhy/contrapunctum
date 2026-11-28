@@ -255,7 +255,10 @@ describe('T5 ReviewTrayAggregate & StudioSessionAggregate', () => {
     expect(failed422.tray.drafts.length).toBe(2);
 
     // Commit clears drafts
-    tray = failed422.tray.commitPublished({ id: 99, htmlUrl: 'https://github.com/acme/widget/pull/42#pullrequestreview-99' });
+    tray = failed422.tray.commitPublished({
+      id: 99,
+      htmlUrl: 'https://github.com/acme/widget/pull/42#pullrequestreview-99',
+    });
     expect(tray.drafts.length).toBe(0);
 
     // M8.3: summary-only review

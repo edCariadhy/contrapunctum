@@ -55,8 +55,9 @@ export const WorkflowSecurityAuditor = {
     }
 
     // 5. No untrusted comment/PR interpolation inside run: blocks (M11.2)
-    if (/\$\{\{\s*github\.event\.(comment\.body|issue\.title|pull_request\.title|head_ref)/.test(yamlText)) {
-      // Check if it appears inside a run: step rather than env:
+    const untrustedExprRe =
+      /\$\{\{\s*(?:github\.event\.(?:comment\.body|issue\.title|pull_request\.title|head_ref)|github\.head_ref)/;
+    if (untrustedExprRe.test(yamlText)) {
       let inRunBlock = false;
       let runIndent = 0;
       for (const line of lines) {
@@ -64,11 +65,11 @@ export const WorkflowSecurityAuditor = {
         if (runMatch) {
           inRunBlock = true;
           runIndent = runMatch[1]?.length ?? 0;
-          if (/\$\{\{\s*github\.event\.comment\.body/.test(runMatch[2] ?? '')) {
+          if (untrustedExprRe.test(runMatch[2] ?? '')) {
             violations.push({
               file,
               rule: 'M11.2',
-              message: 'Untrusted github.event.comment.body interpolated directly in run:',
+              message: 'Untrusted GitHub event expression interpolated directly in run:',
             });
           }
           continue;
@@ -78,11 +79,11 @@ export const WorkflowSecurityAuditor = {
           const indent = line.length - line.trimStart().length;
           if (trimmed.length > 0 && indent <= runIndent && !trimmed.startsWith('#')) {
             inRunBlock = false;
-          } else if (/\$\{\{\s*github\.event\.comment\.body/.test(line)) {
+          } else if (untrustedExprRe.test(line)) {
             violations.push({
               file,
               rule: 'M11.2',
-              message: 'Untrusted github.event.comment.body interpolated directly in run: block',
+              message: 'Untrusted GitHub event expression interpolated directly in run: block',
             });
           }
         }

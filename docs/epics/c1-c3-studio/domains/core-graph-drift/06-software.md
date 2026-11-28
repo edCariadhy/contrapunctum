@@ -47,3 +47,15 @@
   - `tests/architecture-boundaries.test.ts`: 4/4 passed
 - File size check (`wc -l packages/core/src/*.ts packages/core/src/*/*.ts`): All pure domain files `<= 307` LOC (below the `500` LOC ceiling).
 - Note: Repo-wide `pnpm run verify` currently reports lint/type errors in sibling domains (`packages/viewer`, `tests/viewer`) that are concurrently under active implementation outside `core-graph-drift`'s blast radius.
+
+---
+
+## 3. Tech Lead Code Review Sign-Off (`approved_by_tech_lead`)
+
+- **Reviewer:** `tech-lead-domain` (`core-graph-drift`)
+- **Pure Domain Isolation (`AGENTS.md` Rule 2 & `04b` Amendment A1):** Verified zero `node:*`, DOM (`window`/`document`/`localStorage`/`sessionStorage`), `fetch`, `@likec4/*`, `@hpcc-js/*`, or sibling `@contrapunctum/*` imports across `packages/core/src/**`; `picomatch/posix.js` resolves strictly to pure-JS `./lib/picomatch`.
+- **SOLID ISP (`<= 4` methods) & DIP (`AGENTS.md` Rule 3):** Verified `packages/core/src/ports.ts` (`RefFileSystem` 3, `ModelCompiler` 2, `GraphvizLayoutEngine` 2, `ReviewPublisher` 2) plus internal `RenameScoringPolicy` (2) and `Specification<T>` (2), mechanically enforced by TypeScript AST checks in `tests/architecture-boundaries.test.ts` (`M12.1`, `M12.2`).
+- **Behavioral Richness & Aggregate Root Encapsulation:** Zero anemic `0`-method domain classes; all state transitions (`ArchSnapshot`, `ReviewSession`, `GuidedTourSession`) execute through pure validated commands returning immutable snapshots/`Result<T, DomainError>`.
+- **Oracles Re-Verified:** `biome check` (34 files, 0 errors), `tsc -p packages/core/tsconfig.json --noEmit` (0 errors), `vitest run tests/core/ tests/architecture-boundaries.test.ts` (6 files, 26/26 tests passed).
+- **Non-blocking note:** `ReviewSession.removeDraft` could optionally reject mutations while `phase === 'submitting'` for full symmetry with `stageDraft` in a future refinement.
+- **Verdict:** **APPROVED** (`bizwf approve --epic c1-c3-studio --artifact software --domain core-graph-drift --by tech-lead`).

@@ -98,19 +98,27 @@ const FIX_AC5_HEAD_SNAPSHOT: ArchSnapshotModel = {
   ],
 };
 
+const [baseAuth, baseLedger, baseLegacy] = FIX_AC5_BASE_SNAPSHOT.elements;
+const headWorkerA = FIX_AC5_HEAD_SNAPSHOT.elements[2];
+const headWorkerB = FIX_AC5_HEAD_SNAPSHOT.elements[3];
+const [relA, relB] = FIX_AC5_HEAD_SNAPSHOT.relations;
+if (!baseAuth || !baseLedger || !baseLegacy || !headWorkerA || !headWorkerB || !relA || !relB) {
+  throw new Error('Fixture setup invariant failed');
+}
+
 const FIX_AC5_DIFF: SemanticDiffModel = {
   baseRef: 'base-sha',
   headRef: 'head-sha',
   elements: [
-    { ...FIX_AC5_BASE_SNAPSHOT.elements[0]!, status: 'unchanged' },
-    { ...FIX_AC5_BASE_SNAPSHOT.elements[1]!, status: 'unchanged' },
-    { ...FIX_AC5_BASE_SNAPSHOT.elements[2]!, status: 'removed' },
-    { ...FIX_AC5_HEAD_SNAPSHOT.elements[2]!, status: 'added' },
-    { ...FIX_AC5_HEAD_SNAPSHOT.elements[3]!, status: 'added' },
+    { ...baseAuth, status: 'unchanged' },
+    { ...baseLedger, status: 'unchanged' },
+    { ...baseLegacy, status: 'removed' },
+    { ...headWorkerA, status: 'added' },
+    { ...headWorkerB, status: 'added' },
   ],
   relations: [
-    { ...FIX_AC5_HEAD_SNAPSHOT.relations[0]!, status: 'added' },
-    { ...FIX_AC5_HEAD_SNAPSHOT.relations[1]!, status: 'added' },
+    { ...relA, status: 'added' },
+    { ...relB, status: 'added' },
   ],
 };
 
@@ -167,9 +175,12 @@ describe('AC-5 Canvas Projection, Drill-Down & Dynamic Spotlight (T3 / FIX-AC5-C
     expect(workerB).toBeDefined();
     expect(auth).toBeDefined();
 
-    expect(workerA?.geometry.overlaps(auth!.geometry, 16)).toBe(false);
-    expect(workerB?.geometry.overlaps(auth!.geometry, 16)).toBe(false);
-    expect(workerA?.geometry.overlaps(workerB!.geometry, 16)).toBe(false);
+    if (!workerA || !workerB || !auth) {
+      throw new Error('Expected projected nodes');
+    }
+    expect(workerA.geometry.overlaps(auth.geometry, 16)).toBe(false);
+    expect(workerB.geometry.overlaps(auth.geometry, 16)).toBe(false);
+    expect(workerA.geometry.overlaps(workerB.geometry, 16)).toBe(false);
   });
 
   it('projects 1-hop delta scope excluding unrelated unchanged nodes', () => {

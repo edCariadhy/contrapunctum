@@ -374,7 +374,7 @@ export class CliExecutionSession {
   }
 
   failUsageOrEnv(stderr: string): CliExecutionSession {
-    if (this.state !== 'EXECUTING') {
+    if (this.state !== 'PARSED' && this.state !== 'EXECUTING') {
       throw new Error(`Illegal transition failUsageOrEnv from ${this.state}`);
     }
     return new CliExecutionSession({

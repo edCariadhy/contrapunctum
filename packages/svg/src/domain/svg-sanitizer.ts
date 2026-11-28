@@ -1,9 +1,7 @@
-import {
-  SvgSecuritySpecification,
-  type SanitizerViolation,
-  isUnsafeUriValue,
-} from './specifications.js';
-import { ThemePalette, type ThemeMode } from './theme-palette.js';
+import { SvgDomainError } from './errors.js';
+import type { SvgSanitizerPort } from './ports.js';
+import { type SanitizerViolation, SvgSecuritySpecification, isUnsafeUriValue } from './specifications.js';
+import { type ThemeMode, ThemePalette } from './theme-palette.js';
 
 const SANITIZED_SVG_TOKEN = Symbol('SanitizedSvgToken');
 
@@ -67,10 +65,6 @@ export class SanitizedSvg {
     }
     this.value = value;
     this.theme = theme;
-  }
-
-  static fromSanitizer(value: string, theme: ThemeMode): SanitizedSvg {
-    return new SanitizedSvg(value, theme, SANITIZED_SVG_TOKEN);
   }
 
   toString(): string {
@@ -172,7 +166,7 @@ function injectAccessibleRootAndBackdrop(svg: string, bgCanvas: string, ariaLabe
 /**
  * Pure, DOM-free SVG sanitizer & deterministic post-processor.
  */
-export class SvgSanitizer {
+export class SvgSanitizer implements SvgSanitizerPort {
   private readonly securitySpec = new SvgSecuritySpecification();
 
   sanitize(rawSvg: string, options: SanitizeOptions, ariaLabel = 'PR Architecture Delta'): SanitizedSvg {
@@ -193,10 +187,10 @@ export class SvgSanitizer {
 
     const violations = this.securitySpec.explain(withBackdrop);
     if (violations.length > 0) {
-      throw new Error(`XSS_POLICY_VIOLATION: ${violations.map((v) => `${v.rule}:${v.snippet}`).join('; ')}`);
+      throw new SvgDomainError('XSS_POLICY_VIOLATION', violations.map((v) => `${v.rule}:${v.snippet}`).join('; '));
     }
 
-    return SanitizedSvg.fromSanitizer(withBackdrop, options.theme);
+    return new SanitizedSvg(withBackdrop, options.theme, SANITIZED_SVG_TOKEN);
   }
 
   verify(svg: string): readonly SanitizerViolation[] {

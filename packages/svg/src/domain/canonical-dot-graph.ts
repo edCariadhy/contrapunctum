@@ -10,11 +10,7 @@ import { SvgDomainError } from './errors.js';
 import { compareCodePoint } from './layout-bundle.js';
 import type { CanonicalDotDocument, DotSerializer } from './ports.js';
 import { escapeXml, stripControlChars } from './svg-sanitizer.js';
-import {
-  type DiffVisualStyle,
-  ThemePalette,
-  type VisualDiffStatus,
-} from './theme-palette.js';
+import { type DiffVisualStyle, ThemePalette, type VisualDiffStatus } from './theme-palette.js';
 import type { DeltaSvgRenderOptions } from './types.js';
 
 interface GraphNodeEntry {
@@ -51,10 +47,7 @@ function safeDotSlug(fqn: string): string {
 }
 
 function escapeDotQuoted(value: string): string {
-  return stripControlChars(value)
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\r?\n/g, ' ');
+  return stripControlChars(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ');
 }
 
 function escapeHtmlText(value: string): string {
@@ -71,10 +64,22 @@ function resolveVisualStatus(node: BlastRadiusNode): VisualDiffStatus {
   return node.diffStatus ?? 'modified';
 }
 
+function applyHexAlpha(hex: string, opacity: number): string {
+  if (opacity >= 1) {
+    return hex;
+  }
+  const clamped = Math.max(0, Math.min(1, opacity));
+  const alphaHex = Math.round(clamped * 255)
+    .toString(16)
+    .padStart(2, '0');
+  return `${hex}${alphaHex}`;
+}
+
 function formatNodeHtmlLabel(
   entry: GraphNodeEntry,
   style: DiffVisualStyle,
   includeBadges: boolean,
+  textColor: string,
 ): string {
   const safeTitle = escapeHtmlText(entry.title);
   const safeKind = escapeHtmlText(entry.kind);
@@ -91,7 +96,7 @@ function formatNodeHtmlLabel(
     headline = `<B>[${escapeHtmlText(style.glyph)}]</B> <B>${safeTitle}</B>`;
   }
 
-  return `<<FONT POINT-SIZE="12" COLOR="${style.text}">${headline}</FONT><BR/><FONT POINT-SIZE="9" COLOR="${style.text}">${safeKind}</FONT>>`;
+  return `<<FONT POINT-SIZE="12" COLOR="${textColor}">${headline}</FONT><BR/><FONT POINT-SIZE="9" COLOR="${textColor}">${safeKind}</FONT>>`;
 }
 
 function emitNodeStatement(
@@ -106,14 +111,18 @@ function emitNodeStatement(
   if (style.strokeStyle === 'dashed') {
     styleParts.push('dashed');
   }
+  const strokeColor = applyHexAlpha(style.stroke, style.opacity);
+  const fillColor = applyHexAlpha(style.fill, style.opacity);
+  const textColor = applyHexAlpha(style.text, style.opacity);
+
   const attrs: string[] = [
     `id="${escapeDotQuoted(entry.fqn)}"`,
-    `label=${formatNodeHtmlLabel(entry, style, includeBadges)}`,
-    `shape=box`,
+    `label=${formatNodeHtmlLabel(entry, style, includeBadges, textColor)}`,
+    'shape=box',
     `style="${styleParts.join(',')}"`,
-    `color="${style.stroke}"`,
-    `fillcolor="${style.fill}"`,
-    `fontcolor="${style.text}"`,
+    `color="${strokeColor}"`,
+    `fillcolor="${fillColor}"`,
+    `fontcolor="${textColor}"`,
     `penwidth=${style.strokeWidth}`,
   ];
   if (style.strokeStyle === 'double') {
@@ -122,27 +131,25 @@ function emitNodeStatement(
   return `${indent}"${dotId}" [${attrs.join(', ')}];`;
 }
 
-function emitEdgeStatement(
-  edge: GraphEdgeEntry,
-  palette: ThemePalette,
-  includeBadges: boolean,
-): string {
+function emitEdgeStatement(edge: GraphEdgeEntry, palette: ThemePalette, includeBadges: boolean): string {
   const style = palette.styleFor(edge.status);
   const srcId = `n_${safeDotSlug(edge.sourceFqn)}`;
   const tgtId = `n_${safeDotSlug(edge.targetFqn)}`;
   const rawLabel = includeBadges ? style.formatEdgeLabel(edge.title) : edge.title;
   const safeLabel = escapeHtmlText(rawLabel);
 
+  const strokeColor = applyHexAlpha(style.stroke, style.opacity);
+  const textColor = applyHexAlpha(style.text, style.opacity);
   const edgeStyle = edge.status === 'removed' ? 'dashed' : edge.status === 'added' ? 'bold' : 'solid';
   const attrs: string[] = [
     `id="${escapeDotQuoted(edge.id)}"`,
-    `color="${style.stroke}"`,
-    `fontcolor="${style.text}"`,
+    `color="${strokeColor}"`,
+    `fontcolor="${textColor}"`,
     `style="${edgeStyle}"`,
     `penwidth=${edge.status === 'added' || edge.status === 'modified' ? 2 : 1.25}`,
   ];
   if (safeLabel.length > 0) {
-    attrs.push(`label=<<FONT POINT-SIZE="10" COLOR="${style.text}">${safeLabel}</FONT>>`);
+    attrs.push(`label=<<FONT POINT-SIZE="10" COLOR="${textColor}">${safeLabel}</FONT>>`);
   }
   return `  "${srcId}" -> "${tgtId}" [${attrs.join(', ')}];`;
 }
@@ -205,8 +212,7 @@ export class CanonicalDotGraph {
         }
         const status = resolveVisualStatus(node);
         const hasChildren = (childrenByParent.get(fqn)?.length ?? 0) > 0;
-        const isCluster =
-          node.role === 'enclosing-parent' || (hasChildren && !edgeEndpoints.has(fqn));
+        const isCluster = node.role === 'enclosing-parent' || (hasChildren && !edgeEndpoints.has(fqn));
         const previousFqn = renameMap?.get(fqn);
         return {
           fqn,
@@ -344,9 +350,8 @@ function serializeEntriesToDot(
 
   const childrenOf = new Map<string | null, GraphNodeEntry[]>();
   for (const entry of entries) {
-    const parentKey = entry.parentFqn && byFqn.has(entry.parentFqn) && byFqn.get(entry.parentFqn)?.isCluster
-      ? entry.parentFqn
-      : null;
+    const parentKey =
+      entry.parentFqn && byFqn.has(entry.parentFqn) && byFqn.get(entry.parentFqn)?.isCluster ? entry.parentFqn : null;
     const list = childrenOf.get(parentKey) ?? [];
     list.push(entry);
     childrenOf.set(parentKey, list);
@@ -451,11 +456,7 @@ export class CanonicalDotSerializer implements DotSerializer {
     return CanonicalDotGraph.fromBlastRadius(subgraph, palette, options).toDocument();
   }
 
-  serializeFullView(
-    snapshot: ArchSnapshot,
-    diff: SemanticDiffResult,
-    options: SvgRenderOptions,
-  ): CanonicalDotDocument {
+  serializeFullView(snapshot: ArchSnapshot, diff: SemanticDiffResult, options: SvgRenderOptions): CanonicalDotDocument {
     const palette = ThemePalette.forMode(options.theme);
     return CanonicalDotGraph.fromFullView(snapshot, diff, palette, options).toDocument();
   }
