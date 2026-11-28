@@ -1,0 +1,22 @@
+name: Contrapunctum C1-C3 Drift Check
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  c4-drift-check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run deterministic C1-C3 drift check
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm --filter @contrapunctum/cli run build
+          node packages/cli/dist/bin.js check --json
