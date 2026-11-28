@@ -339,6 +339,14 @@ export function toCanonicalDot(
       nodes.set(el.fqn, { fqn: el.fqn, label: el.title, status: 'parent' });
     }
   }
+  for (const r of blastRadius.inducedRelations) {
+    if (!nodes.has(r.source)) {
+      nodes.set(r.source, { fqn: r.source, label: r.source, status: r.status === 'added' ? 'added' : 'neighbor' });
+    }
+    if (!nodes.has(r.target)) {
+      nodes.set(r.target, { fqn: r.target, label: r.target, status: r.status === 'added' ? 'added' : 'neighbor' });
+    }
+  }
   if (nodes.size === 0) {
     for (const el of diff.elements.slice(0, 1)) {
       nodes.set(el.fqn, { fqn: el.fqn, label: el.title, status: el.status });
