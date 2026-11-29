@@ -1,0 +1,13 @@
+{
+  "name": "@contrapunctum/svg",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@contrapunctum/core": "workspace:*",
+    "@hpcc-js/wasm-graphviz": "^1.30.0"
+  }
+}
