@@ -1,8 +1,8 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 function createTempGitRepoWithDirtyFile(): string {
   const dir = mkdtempSync(join(tmpdir(), 'contrapunctum-ac12-'));
@@ -25,6 +25,16 @@ function createTempGitRepoWithDirtyFile(): string {
 
 describe('AC-12: Local Offline Preview Server (FIX-AC12-GIT)', () => {
   const dirs: string[] = [];
+  const binPath = resolve('packages/cli/dist/bin.js');
+
+  beforeAll(() => {
+    if (!existsSync(binPath)) {
+      execFileSync('pnpm', ['--filter', '@contrapunctum/cli', 'run', 'build'], {
+        cwd: process.cwd(),
+        stdio: 'pipe',
+      });
+    }
+  }, 30_000);
 
   afterEach(() => {
     while (dirs.length > 0) {
@@ -36,7 +46,6 @@ describe('AC-12: Local Offline Preview Server (FIX-AC12-GIT)', () => {
   it('serves 127.0.0.1 with strict CSP, rejects path traversal, preserves dirty UNCOMMITTED.tmp, and exits 0 on SIGTERM', async () => {
     const repo = createTempGitRepoWithDirtyFile();
     dirs.push(repo);
-    const binPath = resolve('packages/cli/dist/bin.js');
 
     const child = spawn(process.execPath, [binPath, 'view', 'main..HEAD', '--port', '0', '--no-open'], {
       cwd: repo,

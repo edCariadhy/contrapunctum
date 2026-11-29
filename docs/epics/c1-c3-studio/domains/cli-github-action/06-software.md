@@ -1,3 +1,7 @@
+---
+status: in_review
+review_status: ready_for_review
+---
 # 06. Software Implementation — `cli-github-action` (`c1-c3-studio`)
 
 > **Stage 5 (`6_Software`) · Owner:** `swe-agent` (`cli-github-action`)  
@@ -44,5 +48,9 @@
   - `tests/cli/check-drift.test.ts` (3 passed — `AC-2`, `<200ms`, `M2.1`, `M2.2`, `M2.3`)
   - `tests/cli/diff-cli.test.ts` (1 passed — `AC-3` CLI, WASM Graphviz + Okabe-Ito tokens/badges, `<300ms`, SHA-256 determinism, `M3.3`)
   - `tests/cli/github-actions-security.test.ts` (3 passed — `AC-11`, `M11.1`, `M11.2`, `FIX-AC11-EVENTS`, `/c4 diff` SVG card)
-  - `tests/cli/view-server.test.ts` (1 passed — `AC-12`, `FIX-AC12-GIT`, zero working-tree mutation, `SIGTERM` exit `0`)
+  - `tests/cli/view-server.test.ts` (1 passed — `AC-12`, `FIX-AC12-GIT`, zero working-tree mutation, `SIGTERM` exit `0`; `beforeAll` builds `@contrapunctum/cli` if `packages/cli/dist/bin.js` is absent so clean CI `pnpm run verify` passes)
   - `tests/architecture-boundaries.test.ts` (6 passed — `packages/core` & `packages/cli` domain purity + ISP `<= 4` methods)
+- Full repository verification on clean worktree (`pnpm run verify`: `biome check . && tsc --noEmit && vitest run`): **132 files linted (0 errors), `tsc --noEmit` (0 errors), 29 test files passed, 126 tests passed**.
+- **PR Check Investigation:**
+  - PR #5 (`cli-github-action`), PR #6 (`wasm-svg-layout`), and PR #7 (`studio-viewer-spa`) all failed `deterministic-verify` on `tests/cli/view-server.test.ts:75` (`MODULE_NOT_FOUND: packages/cli/dist/bin.js`) because CI runs `pnpm run verify` without a prior build step; fixed in `tests/cli/view-server.test.ts`.
+  - PR #4 (`core-graph-drift`) failed `biome check .` (45 formatting/lint diagnostics on its branch, already resolved in `cli-github-action`).
